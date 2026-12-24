@@ -11,7 +11,8 @@
 
 if (typeof module === 'object') Object.assign(globalThis, require('./board.js'), require('./games.js'), require('./store.js'));
 
-const DATABASE = '';   // the address of the Firebase database. Online matches stay hidden without one. See the README
+// The address of the Firebase database. Without one, the two-phone options stay hidden. It isn't a secret (see the README).
+const DATABASE = 'https://you-require-default-rtdb.europe-west1.firebasedatabase.app';
 
 const online = (() => {
   const VERSION = 1;               // goes up when a change to the app means an older version couldn't follow a match

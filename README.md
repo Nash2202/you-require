@@ -49,7 +49,7 @@ You both get the match in your own stats. If the phones have a player with the s
 
 ### Setting up the database
 
-The two phones pass messages through a small Firebase database. A direct link between them would drop every time a screen locked. Until it's set up, the two-phone options stay hidden.
+The two phones pass messages through a small Firebase database. A direct link between them would drop every time a screen locked. It's already set up for this app. These are the steps for doing it again, or for a copy of your own. Without an address, the two-phone options stay hidden.
 
 1. Create a project at [console.firebase.google.com](https://console.firebase.google.com). It doesn't need Google Analytics, and it should stay on the free plan (Spark).
 2. Open **Databases & Storage > Realtime Database** and choose **Create database**. Pick the nearest location and start in locked mode.
