@@ -1,61 +1,97 @@
-// Opens instantly from the saved copy, with or without signal, then fetches the
-// latest files in the background and tells the page if there's a newer version.
+// Keeps a copy of the app on the phone, so it opens instantly and works with no signal. Whenever it's opened,
+// this looks for newer files in the background and tells the page (app.js) once a new version is ready.
+// There's no version number to raise. files.json lists what to keep, so any new file has to go in there.
 const APP = 'you-require';
-const FILES = ['./', 'style.css', 'board.js', 'outs.js', 'bot.js', 'games.js', 'stats.js', 'drills.js', 'quiz.js', 'store.js',
-  'ui.js', 'play.js', 'trainer.js', 'practice.js', 'profile.js', 'app.js', 'manifest.webmanifest',
-  'fonts/league-gothic.woff2', 'fonts/libre-franklin.woff2',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'];
 
-const NOTES = APP + '-notes';   // which saved copy is in use ("live") and which is waiting ("next")
-const read = async k => { const r = await (await caches.open(NOTES)).match(k); return r ? r.text() : ''; };
-const write = async (k, v) => (await caches.open(NOTES)).put(k, new Response(v));
-const tag = r => r && (r.headers.get('etag') || r.headers.get('last-modified') || '').replace('W/', '');
-const when = r => r && Date.parse(r.headers.get('last-modified')) || 0;
+const NOTES = `${APP}-notes`;   // which saved copy is in use ('live') and which is waiting ('next')
+const read = async key => (await (await caches.open(NOTES)).match(key))?.text() ?? '';
+const write = async (key, copy) => (await caches.open(NOTES)).put(key, new Response(copy));
 
-// GitHub tells browsers to hang on to files for ten minutes. Left alone, a page that has just updated could be given
-// an old script out of the browser's memory, so the saved copies say to ask here every time.
-async function unfussy(r) {
-  const headers = new Headers(r.headers);
-  headers.set('cache-control', 'no-cache');
-  return new Response(await r.blob(), { status: r.status, headers });
+// Opens a saved copy, if it's really there
+async function open(copy) {
+  const cache = copy && await caches.has(copy) ? await caches.open(copy) : null;
+  return await cache?.match('./') ? cache : null;
 }
 
-// Saves a complete new copy beside the one in use. All or nothing, so a dropped
-// connection can't leave half an update behind, and old and new files never mix.
+// GitHub dates every file afresh each time it publishes. Its servers don't quite agree, so one file can be dated a
+// second or two apart depending on which of them answers. Anything within ten seconds counts as the same publish.
+const SLACK = 10000;
+const date = file => Date.parse(file.headers.get('last-modified')) || 0;
+const newest = files => Math.max(...files.map(date)), oldest = files => Math.min(...files.map(date));
+const same = async (a, b) => !!b && await a.clone().text() === await b.clone().text();
+
+async function get(name, how = { cache: 'no-cache' }) {
+  const file = await fetch(name, how);
+  if (!file.ok) throw new Error(`${name}: ${file.status}`);
+  return file;
+}
+
+// GitHub tells browsers to hold on to each file for ten minutes. Without this, a reload straight after an update
+// can put the old scripts in the new page.
+async function relabel(file) {
+  const headers = new Headers(file.headers);
+  headers.set('cache-control', 'no-cache');
+  headers.delete('content-encoding');
+  headers.delete('content-length');
+  return new Response(await file.arrayBuffer(), { headers });
+}
+
+// Saves a complete new copy beside the one in use. It's all or nothing, so losing signal part way can't leave
+// half an update behind, and old and new files never mix.
 async function refresh() {
-  const got = await Promise.all(FILES.map(async f => { const r = await fetch(f, { cache: 'no-cache' }); if (!r.ok) throw Error(f); return [f, r]; }));
-  const now = await read('next') || await read('live');
-  if (now) {
-    const c = await caches.open(now), old = await Promise.all(FILES.map(f => c.match(f)));
-    if (got.every(([, r], i) => tag(r) && tag(r) === tag(old[i]))) return;
-    if (when(got[0][1]) < when(old[0])) return;   // GitHub's servers don't all update at once, so never go backwards
+  const names = await (await get('files.json')).json(), all = how => Promise.all(names.map(name => get(name, how)));
+  const kept = await open(await read('next')) ?? await open(await read('live'));
+  const old = kept ? await Promise.all(names.map(name => kept.match(name))) : [];
+
+  // Just ask for the dates first, which is next to nothing to download
+  if (kept && old.every(Boolean)) {
+    const latest = newest(await all({ method: 'HEAD', cache: 'no-store' }));
+    if (latest && latest < oldest(old) + SLACK) return;   // nothing has been published since
   }
-  const name = APP + '-' + Date.now(), c = await caches.open(name);
-  try { await Promise.all(got.map(async ([f, r]) => c.put(f, await unfussy(r)))); } catch (e) { await caches.delete(name); throw e; }
-  await write('next', name);
-  if (now) for (const w of await clients.matchAll()) w.postMessage('new version');
+  let got = await all();
+  if (kept && newest(got) > oldest(got) + SLACK) {   // caught GitHub part way through publishing, so give it a moment
+    await new Promise(done => setTimeout(done, 3000));
+    got = await all();
+  }
+  let changed = false;
+  if (kept) for (const [i, file] of got.entries()) changed ||= !await same(file, old[i]);   // it could just be the README
+
+  const copy = `${APP}-${Date.now()}`, cache = await caches.open(copy);
+  try {
+    await Promise.all(names.map(async (name, i) => cache.put(name, await relabel(got[i]))));
+  } catch (problem) {
+    await caches.delete(copy);
+    throw problem;
+  }
+  await write('next', copy);
+  if (changed) for (const page of await self.clients.matchAll()) page.postMessage('new version');
 }
 let busy = null;
-const check = () => busy = busy || refresh().catch(() => {}).finally(() => { busy = null; });
+const check = () => busy ??= refresh().catch(() => {}).finally(() => { busy = null; });
 
-// Swaps a waiting copy in, but only as a page opens, and only if it's really there
+// Swaps a waiting copy in, but only as the app opens, and only if it's really there
 async function current() {
   const next = await read('next');
-  if (!next || !await (await caches.open(next)).match('./')) return read('live');
-  await write('live', next); await (await caches.open(NOTES)).delete('next');
-  for (const k of await caches.keys()) if (k.startsWith(APP + '-') && k !== next && k !== NOTES) await caches.delete(k);   // other apps on this address have caches of their own
+  if (!await open(next)) return read('live');
+  await write('live', next);
+  await (await caches.open(NOTES)).delete('next');
+  // Other apps on the same github.io address have caches of their own, so only clear out old copies of this one
+  for (const name of await caches.keys()) if (name.startsWith(`${APP}-`) && name !== next && name !== NOTES) await caches.delete(name);
   return next;
 }
-async function answer(req, page) {
-  const name = page ? await current() : await read('live');
-  return name && await (await caches.open(name)).match(page ? './' : req, { ignoreSearch: true }) || fetch(req);
+
+async function answer(request, opening) {
+  const wanted = opening ? './' : request, copy = opening ? await current() : await read('live');
+  const kept = copy && await (await caches.open(copy)).match(wanted, { ignoreSearch: true });
+  return kept || await caches.match(wanted, { ignoreSearch: true }) || fetch(request);
 }
-addEventListener('install', e => { skipWaiting(); e.waitUntil(refresh()); });
-addEventListener('activate', e => e.waitUntil(clients.claim()));
-addEventListener('message', e => { if (e.data === 'check') e.waitUntil(check()); });
-addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || !e.request.url.startsWith(registration.scope)) return;
-  const page = e.request.mode === 'navigate', a = answer(e.request, page);
-  e.respondWith(a);
-  if (page) e.waitUntil(a.then(check, () => {}));
+
+self.addEventListener('install', event => { self.skipWaiting(); event.waitUntil(refresh()); });
+self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+self.addEventListener('message', event => { if (event.data === 'check') event.waitUntil(check()); });
+self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET' || !event.request.url.startsWith(self.registration.scope)) return;
+  const opening = event.request.mode === 'navigate', reply = answer(event.request, opening);
+  event.respondWith(reply);
+  if (opening) event.waitUntil(reply.then(check, () => {}));
 });

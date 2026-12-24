@@ -1,0 +1,6 @@
+[
+  "./", "style.css", "board.js", "outs.js", "bot.js", "games.js", "stats.js", "drills.js", "quiz.js", "store.js",
+  "ui.js", "play.js", "trainer.js", "practice.js", "profile.js", "app.js", "manifest.webmanifest",
+  "fonts/league-gothic.woff2", "fonts/libre-franklin.woff2", "icons/icon-192.png", "icons/icon-512.png",
+  "icons/icon-maskable-512.png", "icons/apple-touch-icon.png"
+]
