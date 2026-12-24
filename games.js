@@ -1,0 +1,288 @@
+'use strict';
+// The rules of every game.
+//
+// A match is its settings plus a list of visits, in the order they were thrown:
+//   { id, at, game, opt: { settings }, who: [{ id, name } or { bot: average, name }], log: [visit, ...] }
+// A visit is a list of darts, ['T20', 'S5', 'M'], or a total typed in one go, { got: 60, used: 3, tries: 0 },
+// where "tries" is how many of the darts were thrown at a double to finish.
+//
+// Nothing else is stored. Whose turn it is, the scores and the averages are all worked out by replaying the list,
+// so undo is just taking the last dart off it.
+
+if (typeof module === 'object') Object.assign(globalThis, require('./board.js'), require('./outs.js'), require('./bot.js'));
+
+const GAMES = {
+  x01: { name: '501', about: '' },
+  cricket: { name: 'Cricket', about: 'Hit 20, 19, 18, 17, 16, 15 and the bull three times each to close them. Score points on any you’ve closed that somebody else hasn’t. Close the lot without being behind on points and you win.' },
+  clock: { name: 'Round the clock', about: 'Hit 1 to 20 in order, then the bull. First one there wins.' },
+  shanghai: { name: 'Shanghai', about: 'Everyone throws at 1, then 2, then 3 and so on, scoring only that number. A single, double and treble of it in one visit is a Shanghai and wins on the spot.' },
+  halve: { name: 'Halve it', about: 'Start on 40. Each round has its own target. Hit it and add what you score. Miss with all three and your score is cut in half, rounded up.' },
+  killer: { name: 'Killer', about: 'Everyone gets a number. Hit your own double to become a killer, then hit other people’s doubles to take their lives. Hit your own again and you lose one. Last one standing wins.' },
+  high: { name: 'High score', about: 'No doubles, no bust. Score as many as you can and the highest total wins.' },
+};
+
+const HALVE = [15, 16, 'D', 17, 18, 'T', 19, 20, 'B'];
+const CRICKET = { short: [20, 19, 18, 17, 16, 15, 25], long: [20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 25] };
+
+const isTotal = visit => typeof visit === 'object' && !Array.isArray(visit);
+const sum = list => list.reduce((a, b) => a + b, 0);
+
+/* ---------- 501 ---------- */
+
+// Whether a dart was thrown at a double to win the leg. On 50 it only counts if it went for the bull, or it was the last dart.
+const atDouble = (left, dart, inHand) => left <= 40 ? left > 0 && left % 2 === 0 : left === 50 && (bed(dart) === 25 || inHand === 1);
+
+function playX01(match) {
+  const { start = 501, starts, legs: need = 1, sets: needSets = 1, in: into = 'straight', out = 'double' } = match.opt;
+  const n = match.who.length, from = p => starts?.[p] ?? start, least = lowest(out);
+  const s = { legs: [], legsWon: Array(n).fill(0), setsWon: Array(n).fill(0), left: [], started: [], over: false, winner: null, turn: 0, inHand: 3, visit: [], set: 0, leg: 0 };
+  let leg;
+  const begin = () => {
+    s.turn = (s.set + s.leg) % n;
+    s.left = match.who.map((_, p) => from(p));
+    s.started = match.who.map(() => into === 'straight');
+    leg = { first: s.turn, set: s.set, visits: [], won: null };
+    s.legs.push(leg);
+  };
+  begin();
+  for (const entry of match.log) {
+    if (s.over) break;
+    const p = s.turn, before = s.left[p], v = { p, from: before, got: 0, used: 0, tries: 0, bust: false, out: false, darts: isTotal(entry) ? null : entry };
+    if (isTotal(entry)) {
+      v.used = entry.used; v.tries = entry.tries ?? 0; v.bust = !!entry.bust; v.got = v.bust ? 0 : entry.got;
+      v.out = !v.bust && v.got === before;
+      if (v.got) s.started[p] = true;
+    } else {
+      let left = before, open = s.started[p];
+      for (const dart of entry) {
+        const inHand = 3 - v.used++;
+        if (!open) { if (isDouble(dart)) open = true; else continue; }
+        if (out === 'double' && atDouble(left, dart, inHand)) v.tries++;
+        const then = left - worth(dart);
+        if (!then && endsOn[out](dart)) { left = 0; v.out = true; break; }
+        if (then < least) { v.bust = true; break; }
+        left = then;
+      }
+      if (!v.out && !v.bust && v.used < 3) { s.visit = entry; s.inHand = 3 - v.used; s.left[p] = left; s.live = { ...v, got: before - left }; s.open = open; return s; }   // still throwing
+      v.got = v.bust ? 0 : before - left;
+      if (!v.bust) s.started[p] = open;
+      if (v.bust) v.used = 3;   // a bust uses up the whole visit
+    }
+    s.left[p] = v.to = before - v.got;
+    leg.visits.push(v);
+    if (!v.out) { s.turn = (p + 1) % n; continue; }
+    leg.won = p;
+    s.leg++;
+    if (++s.legsWon[p] >= need) {
+      s.setsWon[p]++; s.set++; s.leg = 0;
+      if (s.setsWon[p] >= needSets) { s.over = true; s.winner = p; break; }
+      s.legsWon = Array(n).fill(0);
+    }
+    begin();
+  }
+  return s;
+}
+
+// How many darts could have been thrown at a double in a visit typed in as a total, so the app only asks when it can't tell.
+// Returns every possible answer, such as [0, 1].
+function possibleTries(left, got, used, { out = false, bust = false } = {}) {
+  const found = new Set();
+  const aims = r => r <= 40 ? r % 2 === 0 ? [1] : [0] : r === 50 ? [0, 1] : [0];
+  const walk = (r, gone, tries) => {
+    if (found.size === 4) return;
+    if (gone === used) { if (bust || (out ? r === 0 : r === left - got)) found.add(tries); return; }
+    if (bust && gone) found.add(tries);
+    const final = gone === used - 1;
+    for (const score of [0, ...SCORES]) {
+      const then = r - score;
+      if (then < 0 || !bust && !out && then < left - got) continue;
+      if (out && then === 0 !== final) continue;
+      if (final && !bust && then !== (out ? 0 : left - got)) continue;
+      if (then === 1 || !out && then === 0) continue;
+      if (out && final && !LAST.double.has(r)) continue;
+      for (const t of out && final ? [1] : aims(r)) walk(then, gone + 1, tries + t);
+    }
+  };
+  walk(left, 0, 0);
+  return [...found].sort();
+}
+// How many darts it could have taken to finish from here
+const possibleDarts = left => [1, 2, 3].filter(darts => canFinish(left, darts));
+const possibleScore = got => got >= 0 && got <= 180 && ![179, 178, 176, 175, 173, 172, 169, 166, 163].includes(got);
+
+/* ---------- the other games: one dart at a time ---------- */
+
+// Deals the darts out in threes, calling hit() for each, until somebody wins
+function playDarts(match, s, hit, next = p => (p + 1) % match.who.length, visitOver = () => {}) {
+  Object.assign(s, { over: false, winner: null, turn: 0, inHand: 3, visit: [], round: 0, thrown: match.who.map(() => 0), visits: [] });
+  for (const entry of match.log) {
+    if (s.over) break;
+    const p = s.turn, darts = isTotal(entry) ? [entry] : entry;
+    s.visit = [];
+    for (const dart of darts) { s.visit.push(dart); s.thrown[p] += isTotal(entry) ? 3 : 1; hit(p, dart, s); if (s.over) break; }
+    const done = s.over || isTotal(entry) || darts.length >= 3;
+    if (!done) { s.inHand = 3 - darts.length; return s; }
+    visitOver(p, s.visit, s);
+    s.visits.push({ p, darts: s.visit });
+    if (s.over) break;
+    s.visit = [];
+    const then = next(p, s);
+    if (then <= p) s.round++;
+    s.turn = then;
+    if (s.end?.(s)) break;
+  }
+  return s;
+}
+// The best of a list of scores. Nobody wins a draw.
+function leader(scores, low) {
+  const best = low ? Math.min(...scores) : Math.max(...scores), who = scores.flatMap((v, p) => v === best ? [p] : []);
+  return who.length === 1 ? who[0] : null;
+}
+
+function playCricket(match) {
+  const { style = 'standard', numbers = 'short' } = match.opt, list = CRICKET[numbers], n = match.who.length;
+  const s = { list, marks: match.who.map(() => Object.fromEntries(list.map(x => [x, 0]))), points: Array(n).fill(0), hits: Array(n).fill(0) };
+  const closed = (p, x) => s.marks[p][x] >= 3;
+  return playDarts(match, s, (p, dart) => {
+    const x = bed(dart);
+    if (!list.includes(x)) return;
+    const count = TIMES[dart[0]], use = Math.min(count, 3 - s.marks[p][x]), over = count - use;
+    s.marks[p][x] += use;
+    const open = match.who.map((_, q) => q).filter(q => q !== p && !closed(q, x));
+    s.hits[p] += use + (open.length ? over : 0);
+    if (over && style === 'standard' && open.length) s.points[p] += over * x;
+    if (over && style === 'cutthroat') for (const q of open) s.points[q] += over * x;
+    if (!list.every(y => closed(p, y))) return;
+    const ahead = style === 'quick' || match.who.every((_, q) => q === p || (style === 'standard' ? s.points[p] >= s.points[q] : s.points[p] <= s.points[q]));
+    if (ahead) { s.over = true; s.winner = p; }
+  });
+}
+
+function playClock(match) {
+  const { part = 'any' } = match.opt;
+  const s = { at: match.who.map(() => 1), part };
+  return playDarts(match, s, (p, dart) => {
+    const want = s.at[p] === 21 ? 25 : s.at[p];
+    const right = part === 'any' ? dart !== 'M' : want === 25 ? dart === 'D25' : dart[0] === (part === 'double' ? 'D' : 'T');
+    if (bed(dart) !== want || !right) return;
+    if (++s.at[p] > 21) { s.over = true; s.winner = p; }
+  });
+}
+// The dart that counts as a hit in round the clock
+const clockDart = (at, part) => at >= 21 ? part === 'any' ? 'S25' : 'D25' : { any: 'S', double: 'D', treble: 'T' }[part] + at;
+
+function playShanghai(match) {
+  const { rounds = 7 } = match.opt;
+  const s = { points: match.who.map(() => 0), rounds, table: match.who.map(() => []) };
+  s.end = () => { if (s.round < rounds) return false; s.over = true; s.winner = leader(s.points); return true; };
+  return playDarts(match, s, (p, dart) => {
+    const want = s.round + 1;
+    if (bed(dart) !== want) return;
+    s.points[p] += worth(dart);
+    s.table[p][s.round] = (s.table[p][s.round] ?? 0) + worth(dart);
+    if (new Set(s.visit.filter(d => bed(d) === want).map(d => d[0])).size === 3) { s.over = true; s.winner = p; s.shanghai = true; }
+  }, undefined, p => { s.table[p][s.round] ??= 0; });
+}
+
+const halveHit = (want, dart) => dart !== 'M' && (want === 'D' ? isDouble(dart) : want === 'T' ? dart[0] === 'T' : bed(dart) === (want === 'B' ? 25 : want));
+function playHalve(match) {
+  const s = { points: match.who.map(() => 40), rounds: HALVE.length, targets: HALVE, table: match.who.map(() => []) };
+  s.end = () => { if (s.round < HALVE.length) return false; s.over = true; s.winner = leader(s.points); return true; };
+  return playDarts(match, s, (p, dart) => { if (halveHit(HALVE[s.round], dart)) s.points[p] += worth(dart); }, undefined, (p, visit) => {
+    if (!visit.some(dart => halveHit(HALVE[s.round], dart))) s.points[p] = Math.ceil(s.points[p] / 2);
+    s.table[p][s.round] = s.points[p];
+  });
+}
+
+function playKiller(match) {
+  const { lives = 3, numbers } = match.opt;
+  const s = { numbers, lives: match.who.map(() => lives), killer: match.who.map(() => false), most: lives };
+  const next = p => { do p = (p + 1) % match.who.length; while (!s.lives[p]); return p; };
+  return playDarts(match, s, (p, dart) => {
+    if (!isDouble(dart)) return;
+    const q = numbers.indexOf(bed(dart));
+    if (q < 0) return;
+    if (!s.killer[p]) { if (q === p) s.killer[p] = true; return; }
+    if (s.lives[q]) s.lives[q]--;
+    const alive = s.lives.flatMap((l, i) => l ? [i] : []);
+    if (alive.length <= 1) { s.over = true; s.winner = alive[0] ?? null; }
+  }, next);
+}
+
+function playHigh(match) {
+  const { rounds = 7 } = match.opt;
+  const s = { points: match.who.map(() => 0), rounds, best: match.who.map(() => 0) };
+  s.end = () => { if (s.round < rounds) return false; s.over = true; s.winner = leader(s.points); return true; };
+  return playDarts(match, s, (p, dart) => { s.points[p] += isTotal(dart) ? dart.got : worth(dart); }, undefined,
+    (p, visit) => { s.best[p] = Math.max(s.best[p], sum(visit.map(d => isTotal(d) ? d.got : worth(d)))); });
+}
+
+const PLAY = { x01: playX01, cricket: playCricket, clock: playClock, shanghai: playShanghai, halve: playHalve, killer: playKiller, high: playHigh };
+const play = match => PLAY[match.game]({ ...match, log: match.log.map(visit => Array.isArray(visit) ? [...visit] : visit) });
+
+/* ---------- adding to a match, and taking back ---------- */
+
+const addTotal = (match, entry) => { match.log.push(entry); };
+function addDart(match, dart) {
+  const { visit, over } = play(match);
+  if (over) return;
+  if (visit.length) match.log.at(-1).push(dart); else match.log.push([dart]);
+}
+// Takes back the last thing a person entered, along with anything the computer has thrown since
+function undo(match) {
+  const isBot = p => 'bot' in match.who[p];
+  let changed = false;
+  while (match.log.length) {
+    const last = match.log.at(-1), who = whoThrew(match);
+    if (!isTotal(last) && last.length > 1 && !isBot(who)) last.pop(); else match.log.pop();
+    changed = true;
+    if (!isBot(who)) break;
+  }
+  return changed;
+}
+// Whose visit the last one in the list was
+function whoThrew(match) {
+  const before = { ...match, log: match.log.slice(0, -1) };
+  return play(before).turn;
+}
+
+/* ---------- what the computer aims at ---------- */
+
+function botAim(match, s, random = Math.random) {
+  const p = s.turn, sigma = sigmaFor(match.who[p].bot);
+  switch (match.game) {
+    case 'x01': return aimAtScore({ left: s.left[p], darts: s.inHand, started: s.started[p] || s.open && s.visit.length > 0, rule: match.opt.out, sigma, last: s.visit.at(-1) }, random);
+    case 'high': return 'T20';
+    case 'clock': { const want = clockDart(s.at[p], s.part); return want === 'S25' ? 'D25' : want; }
+    case 'shanghai': {
+      const n = s.round + 1, had = s.visit.filter(d => bed(d) === n).map(d => d[0]);
+      return had.includes('T') ? (had.includes('D') ? 'S' : 'D') + n : 'T' + n;
+    }
+    case 'halve': {
+      const want = HALVE[s.round], safe = s.visit.some(d => halveHit(want, d));
+      if (want === 'D') return 'D16';
+      if (want === 'T') return 'T20';
+      if (want === 'B') return 'D25';
+      return !safe && s.inHand === 1 ? 'S' + want : 'T' + want;   // last dart and nothing yet: go for the big part
+    }
+    case 'killer': {
+      if (!s.killer[p]) return 'D' + s.numbers[p];
+      const others = s.lives.map((l, q) => [q, l]).filter(([q, l]) => q !== p && l).sort((a, b) => s.killer[b[0]] - s.killer[a[0]] || a[1] - b[1]);
+      return 'D' + s.numbers[others[0][0]];
+    }
+    case 'cricket': {
+      const { list, marks, points } = s, rivals = match.who.map((_, q) => q).filter(q => q !== p);
+      const mine = list.filter(x => marks[p][x] < 3), at = x => x === 25 ? 'D25' : 'T' + x;
+      const style = match.opt.style ?? 'standard';
+      const behind = style === 'standard' ? points[p] < Math.max(...rivals.map(q => points[q])) : style === 'cutthroat' && points[p] > Math.min(...rivals.map(q => points[q]));
+      const pays = list.filter(x => marks[p][x] >= 3 && rivals.some(q => marks[q][x] < 3));
+      if (pays.length && behind && (!mine.length || random() < .75)) return at(pays[0]);
+      return at(mine[0] ?? pays[0] ?? 20);
+    }
+  }
+}
+function botDart(match, s, random = Math.random) {
+  return throwDart(botAim(match, s, random), sigmaFor(match.who[s.turn].bot), random);
+}
+
+if (typeof module === 'object') module.exports = { GAMES, HALVE, CRICKET, atDouble, play, addTotal, addDart, undo, botAim, botDart, possibleTries, possibleDarts, possibleScore, clockDart, halveHit, isTotal, sum, leader };
