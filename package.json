@@ -1,0 +1,9 @@
+{
+  "name": "you-require",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Score darts against friends or a computer that plays to your average, learn your outs, and practise with proper drills.",
+  "scripts": {
+    "test": "node --test"
+  }
+}
