@@ -162,6 +162,7 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
 .strip b, .strip small { display: block; }
 .strip small { color: var(--soft); }
 .strip .btn:not(.main) { background: var(--press); }
+@media (max-width: 359px) { .strip div { flex-basis: 100%; } .strip .btn { flex: 1; } }   /* both buttons go underneath on a narrow phone */
 
 .p0 { --c: var(--red); --on: #fff; --dim: #fff4; } .p1 { --c: var(--green); --on: #fff; --dim: #fff4; } .p2 { --c: var(--sisal); --on: #161616; --dim: #0003; } .p3 { --c: var(--steel); --on: #fff; --dim: #fff4; }
 .tag { flex: none; width: 14px; height: 30px; border-radius: 3px; background: var(--c); }
@@ -173,6 +174,17 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
 .tiles [aria-pressed=true] { background: var(--ink); color: var(--bg); }
 .tiles + .soft { margin-top: 10px; }
 .first > * + * { margin-top: 16px; }
+
+/* ---------- someone on another phone ---------- */
+
+.head.code { padding-top: 4px; text-align: center; }
+.head.code p { margin: 0; font-weight: 600; }
+.head.code strong { display: block; font: 400 clamp(88px, 27vw, 132px)/1 var(--big); letter-spacing: .02em; white-space: nowrap; }
+input.big:not([type=radio]) { height: 60px; font: 400 40px/1 var(--big); letter-spacing: .06em; text-align: center; }
+.inline .btn.main { min-width: 92px; }
+.away { display: grid; justify-items: center; gap: 8px; padding: 10px 0 14px; text-align: center; }
+.away p { text-wrap: balance; }
+.away .pair { width: 100%; }
 
 /* ---------- a match ---------- */
 
@@ -340,6 +352,7 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
 /* ---------- players ---------- */
 
 [data-view=profile] .bar { background: var(--black); color: #fff; }
+[data-view=invite] .bar { background: var(--red); color: #fff; }
 .prof { padding-top: 0; } .prof strong { display: block; font: 400 124px/.86 var(--big); padding-top: 10px; }
 .chart { position: relative; margin-top: 18px; } .chart svg { display: block; width: 100%; height: 190px; touch-action: pan-y; }
 .chart figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; } .chart .legend { margin: 0; }

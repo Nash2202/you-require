@@ -9,6 +9,7 @@ Score against friends, or against a computer that plays to your own average. Lea
 - 501, 301, 701 or any other start, with legs, sets, double in, master out and head starts
 - Cricket (normal, cut-throat or no points), Round the clock, Shanghai, Halve it, Killer and High score
 - One to eight players, any mix of people and computer players
+- Someone on their own phone, in the same room or miles away. You both keep the stats
 - Type the whole visit or enter each dart, and swap between the two whenever you like
 - Undo as far back as you want, and pick up where you left off if the phone closes the app
 - A caller that reads out every score and tells you what you require, if you turn it on in **Players > Settings**
@@ -37,6 +38,26 @@ Score against friends, or against a computer that plays to your own average. Lea
 
 Do it in that order. On an iPhone, Safari and the Home Screen app keep separate storage, so anything saved in Safari doesn't carry over.
 
+## Play on two phones
+
+1. One of you taps a player under **Who's playing** and picks **Someone on their own phone**, then **Game on**. That gives you a six-digit code.
+2. The other taps **Join a match on another phone** and types it in. The match starts on both.
+
+Every game works. Normally you each put in your own scores. If you're at the same board, one phone can keep score for both: pick **This phone** under the code, or turn on **Score for both of you here** in the match menu. The other phone follows along, and catches up on anything it missed, even whole matches.
+
+You both get the match in your own stats. If the phones have a player with the same name, they're taken to be the same person. A score entered with no signal is kept and goes when it's back. If you both change something at once, the first one in stands.
+
+### Setting up the database
+
+The two phones pass messages through a small Firebase database. A direct link between them would drop every time a screen locked. Until it's set up, the two-phone options stay hidden.
+
+1. Create a project at [console.firebase.google.com](https://console.firebase.google.com). It doesn't need Google Analytics, and it should stay on the free plan (Spark).
+2. Open **Databases & Storage > Realtime Database** and choose **Create database**. Pick the nearest location and start in locked mode.
+3. On the **Rules** tab, replace what's there with everything in `database.rules.json`, then **Publish**.
+4. Copy the address from the top of the **Data** tab into `DATABASE`, near the top of `online.js`.
+
+The address isn't a secret. The rules only let a phone into a match if it knows that match's name, which is 22 random characters and only ever goes to the two of you. The code just looks that name up. It lasts 15 minutes and works once. The most a stranger with the address could do is guess a live code, which is one in a million, or fill the database with rubbish of their own. On the free plan that can't cost you anything. It would just stop working until you cleared it out.
+
 ## Host it on GitHub Pages
 
 **Settings > Pages > Deploy from a branch > main, / (root)**. There's nothing to build.
@@ -51,7 +72,8 @@ The same model marks the outs trainer, sets par on the drills and gives the "usu
 
 ## Good to know
 
-- Everything is saved on one device, in the browser. Nothing is uploaded and nothing syncs. Deleting the app from the Home Screen can delete it all, so save a backup first (**Players > Backup**).
+- Everything is saved on your phone, in the browser. Deleting the app from the Home Screen can delete it all, so save a backup first (**Players > Backup**).
+- Nothing is uploaded, except in a match on two phones. That passes both names and the scores through the database, and they're wiped once both phones have the result. If one phone never comes back for it, that match stays there.
 - 140+ means 140 to 179 and 100+ means 100 to 139, as on TV. A bust counts as three darts thrown for nothing.
 - When you type whole visits it asks how many darts were at a double, but only when it can't work it out. Turn that off in **Players > Settings** and your checkout percentage becomes a guess.
 - The caller uses the phone's own voice. On an iPhone it plays even when the phone's on silent, so music from another app may stop while it's talking.
@@ -71,16 +93,20 @@ The same model marks the outs trainer, sets par on the drills and gives the "usu
 | `quiz.js` | Questions and marking for the outs trainer |
 | `store.js` | Saving, backups and checking what's read back in |
 | `caller.js` | What the caller says, and getting phones to say it |
-| `ui.js`, `play.js`, `trainer.js`, `practice.js`, `profile.js`, `app.js` | The screens |
+| `online.js` | Keeping two phones in step |
+| `database.rules.json` | What the database lets a phone do. It has to be published in Firebase by hand |
+| `ui.js`, `play.js`, `lobby.js`, `trainer.js`, `practice.js`, `profile.js`, `app.js` | The screens |
 | `sw.js` | Offline support and updates |
 | `files.json` | The files kept for offline use |
-| `test/` | Checks on the rules, the sums, every checkout route and the computer's average |
+| `test/` | Checks on the rules, the sums, every checkout route, the computer's average, and evenings of darts between two pretend phones |
 
 Run the tests with `npm test`. They need Node 20 or later and nothing else.
 
 To change a checkout route, edit `CARD` near the top of `outs.js`. The first route on a line is the one it shows. To add a drill, copy one in `drills.js`.
 
 Phones pick up changes by themselves, so there's no version number to raise. If you add a file, put it in `files.json` too, or it won't be there when there's no signal.
+
+If you change how a match is sent between phones, raise `VERSION` in `online.js`. Then two phones on different versions say so, instead of getting in a muddle.
 
 ## Credits
 

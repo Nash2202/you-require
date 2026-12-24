@@ -59,7 +59,8 @@ function callsFor(match) {
 // So this says one thing at a time, holds on to it until it's finished, and has another go if it never starts.
 const { call, hush, wakeCaller } = (() => {
   const phone = globalThis.speechSynthesis, iPhone = 'standalone' in (globalThis.navigator ?? {});
-  let waiting = [], now = null, timer = 0, clearAt = 0, tapped = false, awake = false, media = false, warned = false, silence = null;
+  let waiting = [], now = null, timer = 0, clearAt = 0, awake = false, media = false, warned = false, silence = null;
+  let tapping = false, allowed = false;   // whether a tap is being dealt with right now, and whether one has set the voice off yet
   const after = (ms, then) => { clearTimeout(timer); timer = setTimeout(then, ms); };
 
   // Gets it past the silent switch, by playing a twentieth of a second of nothing
@@ -102,32 +103,35 @@ const { call, hush, wakeCaller } = (() => {
     talk.onend = () => { if (now === talk) next(); };
     talk.onerror = () => { if (now === talk) failed(); };
     openUp();
+    if (tapping) allowed = true;
     phone.speak(talk);
     if (phone.paused) phone.resume();
     after(3000, failed);
   }
 
-  // Says these next. Anything still waiting its turn is out of date by now, so it's dropped.
+  // Says these next. Anything still waiting its turn is out of date by now, so it's dropped. So is anything the phone wouldn't
+  // say yet, because it doesn't let on, and everything after it would be stuck in the queue.
   function call(calls) {
-    if (!phone || !db.set.caller || !tapped || document.hidden || !calls.length) return;
+    if (!phone || !db.set.caller || document.hidden || !calls.length || !(allowed || tapping)) return;
     waiting = [...calls];
     if (!now) next();
   }
   const hush = () => { waiting = []; stop(); };
   // Run at the end of every tap, so that the first one in a match gets the voice going, ready to call the computer's scores.
-  // Not before then, because it's likely to stop any music that's playing.
-  function wakeCaller() {
+  // Not before then, because it's likely to stop any music that's playing. "soon" is for when a match is about to start by itself.
+  function wakeCaller(soon) {
     if (!phone) return;
     if (media && !db.set.caller) { media = false; try { navigator.audioSession.type = 'auto'; } catch { /* an older iPhone */ } }
-    if (awake || !db.set.caller || view.name !== 'match') return;
+    if (awake || !db.set.caller || !soon && view.name !== 'match') return;
     awake = true;
     if (now || !iPhone) return;
     openUp();
+    allowed = true;
     phone.speak(new SpeechSynthesisUtterance(''));
     if (phone.paused) phone.resume();
   }
   if (phone) {
-    for (const type of ['click', 'keydown']) addEventListener(type, () => { tapped = true; }, { capture: true, once: true });
+    for (const type of ['click', 'keydown']) addEventListener(type, () => { tapping = true; allowed ||= !iPhone; setTimeout(() => { tapping = false; }); }, { capture: true });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { hush(); awake = false; } });
   }
   return { call, hush, wakeCaller };

@@ -2,7 +2,7 @@
 // Starts everything up and passes button presses on.
 
 const DO = {
-  ...PLAY_DO, ...TRAINER_DO, ...TRAIN_DO, ...PROFILE_DO,
+  ...PLAY_DO, ...LOBBY_DO, ...TRAINER_DO, ...TRAIN_DO, ...PROFILE_DO,
   tab, back, shut: closeSheet,
   sure() { const then = sure; sure = null; closeSheet(); then?.(); },
   update() { location.reload(); },
@@ -18,7 +18,7 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.matches?.('input')) {
     e.preventDefault();
-    ({ newname: () => DO.makefirst(), seatname: () => e.target.closest('.inline').querySelector('button').click(), pname: () => sheet().querySelector('.btn.main').click() })[e.target.id]?.();
+    ({ newname: () => DO.makefirst(), seatname: () => e.target.closest('.inline').querySelector('button').click(), pname: () => sheet().querySelector('.btn.main').click(), joincode: () => DO.joinin() })[e.target.id]?.();
     return;
   }
   // Typing scores on a real keyboard
@@ -58,6 +58,7 @@ function start() {
   render();
   // Straight back into a match if the phone closed the app part way through one
   if (db.live.match && db.live.view === 'match' && Date.now() - db.live.seen < 6 * 36e5) begin(db.live.match);
+  online.resume();
   askToInstall();
 }
 start();
