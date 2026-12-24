@@ -18,7 +18,7 @@ const SPANS = [[5, 'Last 5'], [10, 'Last 10'], [20, 'Last 20'], [0, 'All']];
 VIEWS.profile = v => {
   const p = playerOf(v.id);
   if (!p) return `<header class="bar">${backButton()}<span></span><span></span></header><section><p>This player has been deleted.</p></section>`;
-  const now = figures(db.matches, p.id, 'x01', lastFew()), all = figures(db.matches, p.id, 'x01'), every = figures(db.matches, p.id), list = played(db.matches, p.id).reverse(), rows = averagesOver(db.matches, p.id, lastFew()), heads = headToHead(db.matches, p.id), mpv = marksPerVisit(db.matches, p.id);
+  const now = figures(db.matches, p.id, 'x01', lastFew()), all = figures(db.matches, p.id, 'x01'), every = figures(db.matches, p.id), list = played(db.matches, p.id).reverse(), rows = averagesOver(db.matches, p.id, db.set.form), heads = headToHead(db.matches, p.id), mpv = marksPerVisit(db.matches, p.id);
   const inPlay = db.set.form ? Math.min(db.set.form, all.matches) : all.matches;
   const stat = (name, get) => `<tr><th scope="row">${name}</th><td>${get(now)}</td><td>${get(all)}</td></tr>`;
   const doubles = Object.entries(all.doubles).filter(([, [, of]]) => of >= 5).sort((a, b) => b[1][0] / b[1][1] - a[1][0] / a[1][1] || b[1][1] - a[1][1]).slice(0, 8);
@@ -27,7 +27,7 @@ VIEWS.profile = v => {
   <header class="head black prof"><h1>${esc(p.name)}</h1>
     ${now.darts ? `<strong>${fix1(average(now))}</strong><p>Three-dart average over ${db.set.form && all.matches > db.set.form ? `the last ${db.set.form} matches` : plural(inPlay, 'match', 'matches')}</p>` : `<p>No matches yet. Play a leg of 501 and the stats turn up here. Until then the computer goes on your guess of ${p.guess}.</p>`}</header>
   ${now.darts ? `<section><div class="opt"><span>Average over</span>${pick('form', SPANS, db.set.form, 'How many matches to average over')}</div>
-    ${rows.length > 1 ? `<figure class="chart"><figcaption><b>Average, match by match${rows.length > 60 ? ', last 60' : ''}</b><span class="legend"><span><i class="dot"></i>Each match</span><span><i class="line"></i>${db.set.form ? `Last ${db.set.form}` : 'Running average'}</span></span></figcaption><svg id="avgchart" role="img" aria-label="Three-dart average for each match. The matches are listed further down."></svg><div id="tip" hidden></div></figure>` : ''}</section>
+    ${rows.length > 1 ? `<figure class="chart"><figcaption><b>Average, match by match${all.matches > 60 ? ', last 60' : ''}</b><span class="legend"><span><i class="dot"></i>Each match</span><span><i class="line"></i>${db.set.form ? `Last ${db.set.form}` : 'Running average'}</span></span></figcaption><svg id="avgchart" role="img" aria-label="Three-dart average for each match. The matches are listed further down."></svg><div id="tip" hidden></div></figure>` : ''}</section>
   <section><table class="stats"><thead><tr><th></th><th scope="col">${db.set.form ? `Last ${db.set.form}` : 'All'}</th><th scope="col">All time</th></tr></thead><tbody>
     ${stat('Three-dart average', t => fix1(average(t)))}${stat('First nine average', t => t.darts9 ? fix1(average9(t)) : '–')}
     ${stat('Checkouts', t => t.tries ? `${percent(checkout(t))}<small>${t.outs} of ${t.tries}</small>` : '–')}${stat('Highest checkout', t => t.highOut || '–')}${stat('100+ checkouts', t => t.tonOuts)}
@@ -60,7 +60,7 @@ function bandBars(t) {
 VIEWS.profile.after = v => {
   const svg = $('#avgchart');
   if (!svg) return;
-  const rows = averagesOver(db.matches, v.id, lastFew()).slice(-60);
+  const rows = averagesOver(db.matches, v.id, db.set.form);
   const draw = () => drawAverages(svg, rows);
   draw(); v.watch?.disconnect(); v.watch = new ResizeObserver(draw); v.watch.observe(svg);
 };

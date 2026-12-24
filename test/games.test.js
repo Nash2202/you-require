@@ -55,6 +55,8 @@ test('undo takes back one dart, or one typed visit, and anything the computer di
   g.undo(m); assert.equal(m.log.length, 1); g.undo(m); assert.deepEqual(m.log, [['T20', 'S5']]);
   const bot = { ...x01([T(60), ['S20', 'S20', 'S20']]), who: [{ id: 'a', name: 'A' }, { bot: 40, name: 'B' }] };
   g.undo(bot); assert.deepEqual(bot.log, []); assert.equal(g.undo(bot), false);
+  const first = { ...x01([['T20', 'S20', 'S20']]), who: [{ bot: 40, name: 'B' }, { id: 'a', name: 'A' }] };
+  assert.equal(g.undo(first), false); assert.deepEqual(first.log, [['T20', 'S20', 'S20']], 'you can’t make the computer throw again');
 });
 const dart = (game, opt, log, n = 2) => g.play({ game, opt, who: people(n), log });
 test('cricket', () => {

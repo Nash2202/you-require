@@ -35,7 +35,7 @@ VIEWS.lookup = v => {
   ${hand ? `<section><div class="best">${chipRow(list[0])}</div>${boardSvg({ lit: [...new Set(list[0])], label: list[0].map(spoken).join(', ') })}
     <h2>What happens next</h2><ul class="tree">${branch(list[0][0])}</ul>
     ${list.length > 1 ? `<h2>Other ways</h2>${list.slice(1).map(r => `<p>${chipRow(r)}</p>`).join('')}` : ''}
-    ${hand === 2 && n >= 61 && n <= 70 ? `<p><b>Worth remembering.</b> ${BULL_RULE}</p>` : ''}<p class="soft">${oddsText(chance, hand)}</p></section>`
+    ${hand && bullTrick(n, hand, list[0][0]) ? `<p><b>Worth remembering.</b> ${BULL_RULE}</p>` : ''}<p class="soft">${oddsText(chance, hand)}</p></section>`
     : `<section><p><b>${n > 170 ? 'Too many' : 'A bogey number'}.</b> No three darts will finish ${n}, so use them to leave something you can. Start with ${spoken(nextDart(n, 3))}.</p></section>`}`;
 };
 const chipRow = route => `<span class="chips">${route.map(d => `<b>${short(d)}</b>`).join('')}</span>`;
@@ -86,7 +86,7 @@ function walkView(v) {
     <div class="mid">${boardSvg({ lit: a ? [a.better?.aim ?? a.dart] : [], label: a ? spoken(a.better?.aim ?? a.dart) : 'Dartboard' })}</div>
     <div class="dock">${a ? `<div class="told">${verdict(a.grade)}<ul>${a.note ? `<li>${a.note}</li>` : ''}${a.lines.map(l => `<li>${l}.</li>`).join('')}</ul>${a.better ? `<p><b>${short(a.better.aim)} is better.</b> ${a.better.why}</p>` : ''}</div>
       <button class="btn main wide" data-do="carryon">${a.then}</button>`
-      : `<p class="prompt">What are you going for?</p>${dartPad({ visit: [] }, { quiz: true })}`}</div></div>`;
+      : `<p class="prompt">${canFinish(v.left, v.darts) ? 'What are you going for?' : 'You can’t finish it now. What do you throw to leave something?'}</p>${dartPad({ visit: [] }, { quiz: true })}`}</div></div>`;
 }
 function answerWalk(v, dart) {
   const { box } = outsOf(me().id), j = judge(v.left, v.darts, dart, me().like, mySigma());

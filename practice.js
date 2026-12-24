@@ -147,7 +147,7 @@ const TIPS = {
     ['Darts landing high', 'You’re probably letting go early, or holding it too loosely. Firm up the grip a little.'],
     ['Drifting left or right', 'Usually the elbow swaying. Freeze after a throw and look where your fingers point. They should be on the target.'],
     ['Spraying everywhere', 'Usually a grip that’s too tight, or your body moving. Loosen off and check your feet are still.'],
-    ['Wobbling in the air', 'Look at your knuckles. If they’re white you’re strangling it, and your fingers have to fight to let go.'],
+    ['Wobbling in the air', 'Nearly always too tight a grip. Check your knuckles, and if they’ve gone white, ease off until the dart leaves your hand cleanly.'],
     ['Good start, then it goes', 'Tired or rushing. Slow down between darts, keep the same routine, or stop for the day.'],
   ], ['trypro', 'scout', 'mistakes', 'speedy', 'va']],
   basics: ['The basics', 'Coaches check these in this order, because each one affects the next.', [

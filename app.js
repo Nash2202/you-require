@@ -11,6 +11,7 @@ document.addEventListener('click', e => {
   const button = e.target.closest?.('[data-do]');
   if (!button || button.disabled) return;
   const [name, ...rest] = button.dataset.do.split(' ');
+  if (view.name === 'match' && SCORE_KEYS.includes(name) && performance.now() < calm) return;
   DO[name]?.(...rest);
 });
 document.addEventListener('keydown', e => {

@@ -30,7 +30,9 @@ function moveBox(box, n, grade) {
 }
 const knownCount = box => REAL_OUTS.filter(n => box[n] >= KNOWN).length;
 
-const BULL_RULE = 'From 61 to 70 with two darts, go for the treble whose single leaves 50. Hit the single and you’ve still got the bull.';
+// From 61 to 70 with two darts there's a trick to it
+const BULL_RULE = 'With two darts on 61 to 70, look for the treble whose single leaves 50. Hit the single and you’ve still got the bull.';
+const bullTrick = (left, darts, aim) => darts === 2 && left > 60 && aim[0] === 'T' && left - bed(aim) === 50;
 
 // Marks an answer and explains it. "lines" say what each way it could land would leave.
 // sigma is how accurate the player is, so it can say when the textbook answer makes no odds at their level.
@@ -56,7 +58,6 @@ function judge(left, darts, dart, like = '', sigma = 0) {
   if (sigma && left === 50 && darts === 1 && solve(sigma, 'double', 260).rank(left, darts).find(r => r.aim === aimOf(dart)).cost <= .03 && n !== 25) {
     grade = 'fine'; note = 'The bull is the finish. But at your average, leaving a good double is just as sound unless your opponent is about to go out.';
   }
-  if (!note && grade !== 'spot' && darts === 2 && left >= 61 && left <= 70) note = BULL_RULE;
   let better = null;
   if (grade !== 'spot') {
     const aim = nextDart(left, darts, like), k = bed(aim);
@@ -65,6 +66,7 @@ function judge(left, darts, dart, like = '', sigma = 0) {
         : aim[0] === 'T' ? `Treble ${k} ${leaves(left, darts, aim)}. Single ${k} ${leaves(left, darts, 'S' + k)}.`
           : `${aim[0] === 'D' ? 'Double' : 'Single'} ${k} ${leaves(left, darts, aim)}.`;
     better = { aim, why };
+    if (!note && bullTrick(left, darts, aim)) note = BULL_RULE;
   }
   return { ...m, grade, note, lines, better };
 }
@@ -113,4 +115,4 @@ function pickSum(random = Math.random) {
   }
 }
 
-if (typeof module === 'object') module.exports = { BULL_RULE, RANGES, OUTS, REAL_OUTS, KNOWN, poolFor, pickOut, moveBox, knownCount, judge, luck, follow, pickBogey, judgeBogey, pickSum };
+if (typeof module === 'object') module.exports = { BULL_RULE, bullTrick, RANGES, OUTS, REAL_OUTS, KNOWN, poolFor, pickOut, moveBox, knownCount, judge, luck, follow, pickBogey, judgeBogey, pickSum };

@@ -228,17 +228,17 @@ function addDart(match, dart) {
   if (over) return;
   if (visit.length) match.log.at(-1).push(dart); else match.log.push([dart]);
 }
-// Takes back the last thing a person entered, along with anything the computer has thrown since
+// Takes back the last thing a person entered, along with anything the computer has thrown since.
+// If only the computer has thrown there's nothing to take back, or you could keep making it try again.
 function undo(match) {
-  const isBot = p => 'bot' in match.who[p];
-  let changed = false;
+  const before = match.log.map(visit => Array.isArray(visit) ? [...visit] : visit);
   while (match.log.length) {
-    const last = match.log.at(-1), who = whoThrew(match);
-    if (!isTotal(last) && last.length > 1 && !isBot(who)) last.pop(); else match.log.pop();
-    changed = true;
-    if (!isBot(who)) break;
+    const last = match.log.at(-1), isBot = 'bot' in match.who[whoThrew(match)];
+    if (!isBot && !isTotal(last) && last.length > 1) last.pop(); else match.log.pop();
+    if (!isBot) return true;
   }
-  return changed;
+  match.log = before;
+  return false;
 }
 // Whose visit the last one in the list was
 function whoThrew(match) {

@@ -103,10 +103,13 @@ function formOf(matches, player, last = FORM) {
   return per3(t.points + (player.guess ?? 40) / 3 * missing, t.darts + missing);
 }
 
-// One dot per match for the chart, with the average of the matches up to and including it
-function averagesOver(matches, id, last = FORM) {
-  const list = played(matches, id, 'x01').filter(m => tally(m, id).darts);
-  return list.map((m, i) => ({ match: m, at: m.at, average: average(tally(m, id)), form: average(add(list.slice(Math.max(0, i - last + 1), i + 1).map(x => tally(x, id)))) }));
+// One dot per match for the chart, with the average of the matches up to and including it. Only the latest "most" are worked out
+function averagesOver(matches, id, last = FORM, most = 60) {
+  const list = played(matches, id, 'x01').filter(m => tally(m, id).darts), from = Math.max(0, list.length - most);
+  return list.slice(from).map((m, j) => {
+    const i = from + j, few = last ? list.slice(Math.max(0, i - last + 1), i + 1) : list.slice(0, i + 1);
+    return { match: m, at: m.at, average: average(tally(m, id)), form: average(add(few.map(x => tally(x, id)))) };
+  });
 }
 
 function headToHead(matches, id) {

@@ -44,7 +44,7 @@ VIEWS.play = () => {
     <div class="top"><h2>Who’s playing</h2>${many > 1 ? `<button class="text" data-do="rotate">${many === 2 ? 'Swap who starts' : 'Change who starts'}</button>` : ''}</div>
     ${s.line.map((slot, i) => {
       const p = playerOf(slot.id), avg = p ? formNow(p) : botAverage(slot, s.line);
-      return `<div class="who ${sideColour(i)}"><button class="row" data-do="slot ${i}"><i class="tag"></i><span><b>${esc(p ? p.name : botName(slot))}</b><small>${p ? `Averages ${fix1(avg)}` : `Computer, averages ${avg}, ${LEVELS[slot.bot][2]}`}</small></span>${i === 0 && many > 1 ? '<em>Throws first</em>' : ''}</button>${many > 1 ? `<button class="bare" data-do="unslot ${i}" aria-label="Take ${esc(p ? p.name : botName(slot))} out">${icon('cross')}</button>` : ''}</div>`;
+      return `<div class="who ${sideColour(i)}"><button class="row" data-do="slot ${i}"><i class="tag"></i><span><b>${esc(p ? p.name : botName(slot))}</b><small>${p ? played(db.matches, p.id, 'x01').length ? `Averages ${fix1(avg)}` : `About ${p.guess}, going by your guess` : `Computer, averages ${avg}, ${LEVELS[slot.bot][2]}`}</small></span>${i === 0 && many > 1 ? '<em>Throws first</em>' : ''}</button>${many > 1 ? `<button class="bare" data-do="unslot ${i}" aria-label="Take ${esc(p ? p.name : botName(slot))} out">${icon('cross')}</button>` : ''}</div>`;
     }).join('')}
     ${many < 8 ? `<button class="row add" data-do="slot ${many}">${icon('plus')}<span>${many === 1 ? 'Add someone, or the computer. Or play on your own' : 'Add a player'}</span></button>` : ''}
   </section>
@@ -106,6 +106,9 @@ function newMatch() {
 let typed = '', times = 'S', asking = null;   // what's been keyed in so far
 let bot = null;                               // the computer's visit while it's being shown: { p, marks, darts }
 let turnId = 0;                               // goes up whenever a running computer visit should stop
+let calm = 0;                                 // score keys are ignored until this time, so a double tap can't score for the next player too
+const SCORE_KEYS = ['digit', 'quick', 'enter', 'bust', 'outshot', 'dart'];
+const settle = () => { calm = performance.now() + 350; };
 
 const isBot = (match, p) => 'bot' in match.who[p];
 function scoreLine(match) {
@@ -287,7 +290,7 @@ function commit(entry) {
 }
 function afterThrow(before) {
   const match = db.live.match, s = play(match), ended = s.over || !s.visit.length;
-  if (ended) announce(match, before, s);
+  if (ended) { announce(match, before, s); settle(); }
   if (s.over) return finished();
   refresh();
   if (isBot(match, s.turn)) botTurn();
@@ -335,6 +338,7 @@ async function botTurn() {
     } else { refresh(); if (!await pause(650)) return; }
   }
   bot = null;
+  settle();
   refresh();
 }
 
@@ -452,7 +456,7 @@ const PLAY_DO = {
     if (view.name !== 'match') { trainerUndo(); return; }
     turnId++; bot = null; asking = null; typed = ''; hush();
     const match = db.live.match;
-    if (!undo(match)) toast('Nothing to undo');
+    if (!undo(match)) toast('There’s nothing of yours to undo');
     save('live'); render();
     if (isBot(match, play(match).turn)) botTurn();
   },
