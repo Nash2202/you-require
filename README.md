@@ -54,7 +54,7 @@ The same model marks the outs trainer, sets par on the drills and gives the "usu
 - 140+ means 140 to 179 and 100+ means 100 to 139, as on TV. A bust counts as three darts thrown for nothing.
 - When you type whole visits it asks how many darts were at a double, but only when it can't work it out. Turn that off in **Players > Settings** and your checkout percentage becomes a guess.
 - Treble 20 and per-double figures need matches entered dart by dart. First nine and best leg only count legs that start from 501, so a quick 301 doesn't flatter them.
-- Updates arrive by themselves the next time it's opened.
+- Updates itself. It looks for a new version whenever it's opened and switches to it. If you've already started tapping, it offers the update on the Play screen instead, so it never interrupts a match. The version date is at the bottom of **Players**.
 
 ## Where things are
 
@@ -70,13 +70,14 @@ The same model marks the outs trainer, sets par on the drills and gives the "usu
 | `store.js` | Saving, backups and checking what's read back in |
 | `ui.js`, `play.js`, `trainer.js`, `practice.js`, `profile.js`, `app.js` | The screens |
 | `sw.js` | Offline support and updates |
+| `files.json` | The files kept for offline use |
 | `test/` | Checks on the rules, the sums, every checkout route and the computer's average |
 
 Run the tests with `npm test`. They need Node 20 or later and nothing else.
 
 To change a checkout route, edit `CARD` near the top of `outs.js`. The first route on a line is the one it shows. To add a drill, copy one in `drills.js`.
 
-When you change any `.js` or `.css` file, raise the `?v=` number on all of them in `index.html`.
+Phones pick up changes by themselves, so there's no version number to raise. If you add a file, put it in `files.json` too, or it won't be there when there's no signal.
 
 ## Credits
 
