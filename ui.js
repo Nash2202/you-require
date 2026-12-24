@@ -149,7 +149,7 @@ function tab(name) {
   render(); $('#view').scrollTop = 0;
 }
 
-/* ---------- keeping the screen on, and the caller ---------- */
+/* ---------- keeping the screen on ---------- */
 
 let lock = null, wantLock = false;
 async function stayAwake(on) {
@@ -159,26 +159,3 @@ async function stayAwake(on) {
   try { lock = await navigator.wakeLock?.request('screen') ?? null; lock?.addEventListener('release', () => { lock = null; }); } catch { lock = null; }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && wantLock) stayAwake(true); });
-
-const ONES = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
-const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
-function inWords(n) {
-  if (n >= 100) return `${ONES[Math.floor(n / 100)]} hundred${n % 100 ? ' and ' + inWords(n % 100) : ''}`;
-  return n < 20 ? ONES[n] : TENS[Math.floor(n / 10)] + (n % 10 ? '-' + ONES[n % 10] : '');
-}
-let voice = null;
-function findVoice() {
-  const all = speechSynthesis.getVoices().filter(v => v.lang.replace('_', '-').startsWith('en'));
-  voice = all.find(v => /en-GB/i.test(v.lang.replace('_', '-')) && /daniel|arthur|male|ryan|george/i.test(v.name)) ?? all.find(v => /en-GB/i.test(v.lang.replace('_', '-'))) ?? all[0] ?? null;
-}
-function say(text, loud) {
-  if (!db.set.caller || !('speechSynthesis' in window)) return;
-  try {
-    if (!voice) findVoice();
-    const line = new SpeechSynthesisUtterance(text);
-    Object.assign(line, { lang: 'en-GB', rate: loud ? .85 : 1, pitch: loud ? 1.15 : 1 });
-    if (voice) line.voice = voice;
-    speechSynthesis.speak(line);
-  } catch { /* no voices here */ }
-}
-const hush = () => { try { speechSynthesis.cancel(); } catch { /* no voices here */ } };

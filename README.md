@@ -11,6 +11,7 @@ Score against friends, or against a computer that plays to your own average. Lea
 - One to eight players, any mix of people and computer players
 - Type the whole visit or enter each dart, and swap between the two whenever you like
 - Undo as far back as you want, and pick up where you left off if the phone closes the app
+- A caller that reads out every score and tells you what you require, if you turn it on in **Players > Settings**
 
 **Outs**
 
@@ -53,6 +54,7 @@ The same model marks the outs trainer, sets par on the drills and gives the "usu
 - Everything is saved on one device, in the browser. Nothing is uploaded and nothing syncs. Deleting the app from the Home Screen can delete it all, so save a backup first (**Players > Backup**).
 - 140+ means 140 to 179 and 100+ means 100 to 139, as on TV. A bust counts as three darts thrown for nothing.
 - When you type whole visits it asks how many darts were at a double, but only when it can't work it out. Turn that off in **Players > Settings** and your checkout percentage becomes a guess.
+- The caller uses the phone's own voice. On an iPhone it plays even when the phone's on silent, so music from another app may stop while it's talking.
 - Treble 20 and per-double figures need matches entered dart by dart. First nine and best leg only count legs that start from 501, so a quick 301 doesn't flatter them.
 - Updates itself. It looks for a new version whenever it's opened and switches to it. If you've already started tapping, it offers the update on the Play screen instead, so it never interrupts a match. The version date is at the bottom of **Players**.
 
@@ -68,6 +70,7 @@ The same model marks the outs trainer, sets par on the drills and gives the "usu
 | `drills.js` | The drills, sessions and training advice |
 | `quiz.js` | Questions and marking for the outs trainer |
 | `store.js` | Saving, backups and checking what's read back in |
+| `caller.js` | What the caller says, and getting phones to say it |
 | `ui.js`, `play.js`, `trainer.js`, `practice.js`, `profile.js`, `app.js` | The screens |
 | `sw.js` | Offline support and updates |
 | `files.json` | The files kept for offline use |

@@ -7,7 +7,7 @@ VIEWS.players = () => {
   <section>${db.players.length ? `<ul class="plain">${db.players.map(p => { const t = figures(db.matches, p.id, 'x01', lastFew()); return `<li><button class="row" data-do="profile ${p.id}"><span><b>${esc(p.name)}</b><small>${t.darts ? `${plural(played(db.matches, p.id).length, 'match', 'matches')}, ${t.bestLeg ? `best leg ${t.bestLeg} darts` : 'no 501 legs won yet'}` : 'No matches yet'}</small></span><strong>${t.darts ? fix1(average(t)) : '–'}</strong>${icon('on')}</button></li>`; }).join('')}</ul>` : '<p>Nobody here yet. Add yourself and your stats will build up as you play.</p>'}
     <button class="row add" data-do="newplayer">${icon('plus')}<span>Add a player</span></button></section>
   <section><h2>Settings</h2>
-    ${toggle('flip caller', db.set.caller, 'Caller', 'Reads out every score, in your phone’s own voice')}
+    ${callerToggle()}
     ${toggle('flip hints', db.set.hints, 'Show finishes', 'The route when you’re on one')}
     ${toggle('flip ask', db.set.ask, 'Ask about doubles', 'When you type a whole visit, asks how many darts were at a double. Your checkout percentage needs it')}</section>
   <section><h2>Backup</h2><p>${count ? `${plural(count, 'match', 'matches')} saved on this device and nowhere else. ` : 'Everything is saved on this device and nowhere else. '}Save a backup now and then in case you lose it.</p>
