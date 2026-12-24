@@ -1,0 +1,33 @@
+{
+  "rules": {
+    "codes": {
+      "$code": {
+        ".read": "$code.matches(/^[0-9][0-9][0-9][0-9][0-9][0-9]$/) && data.child('at').val() > now - 900000",
+        ".write": "$code.matches(/^[0-9][0-9][0-9][0-9][0-9][0-9]$/) && (!newData.exists() || !data.exists() || data.child('at').val() < now - 900000)",
+        ".validate": "newData.hasChildren(['room', 'at'])",
+        "room": { ".validate": "newData.isString() && newData.val().length === 22" },
+        "at": { ".validate": "newData.isNumber() && newData.val() < now + 60000" },
+        "$other": { ".validate": false }
+      }
+    },
+    "rooms": {
+      "$room": {
+        ".read": "$room.length === 22",
+        ".write": "$room.length === 22",
+        ".validate": "newData.hasChildren(['host', 'now'])",
+        "host": { ".validate": "!data.exists() && newData.isString() && newData.val().length < 200" },
+        "guest": { ".validate": "!data.exists() && newData.isString() && newData.val().length < 200" },
+        "now": {
+          ".validate": "newData.hasChildren(['rev', 'match'])",
+          "rev": { ".validate": "(!data.exists() && newData.val() === 1) || newData.val() === data.val() + 1" },
+          "match": { ".validate": "newData.isString() && newData.val().length < 60000" },
+          "$other": { ".validate": false }
+        },
+        "got": {
+          "$phone": { ".validate": "$phone.matches(/^[01]$/) && newData.isNumber()" }
+        },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

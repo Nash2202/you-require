@@ -87,6 +87,9 @@ function tidy(raw) {
 
 /* ---------- reading and writing ---------- */
 
+// This phone's end of a match being played with another phone (online.js)
+const isLink = o => o?.room?.length === 22 && (o.me === 0 || o.me === 1) && Array.isArray(o.people) && o.people.length > 0 && o.people.every(p => isId(p?.id)) && o.rev > 0 && Array.isArray(o.order);
+
 const PARTS = {
   core: () => ({ app: KEY, version: 1, players: db.players, outs: db.outs, set: db.set }),
   matches: () => db.matches.map(packMatch),
@@ -100,7 +103,7 @@ function load() {
   const core = read('core') ?? {}, live = read('live') ?? {};
   db = tidy({ ...core, matches: read('matches') ?? [], drills: read('drills') ?? [] });
   const match = tidyMatch(live.match), drill = drillOf(live.drill?.id) && Array.isArray(live.drill.log) ? live.drill : null;
-  db.live = { ...match && { match }, ...drill && { drill }, ...live.session?.steps && { session: live.session }, ...live.view && { view: live.view, seen: +live.seen || 0 } };
+  db.live = { ...match && { match }, ...drill && { drill }, ...live.session?.steps && { session: live.session }, ...live.view && { view: live.view, seen: +live.seen || 0 }, ...isLink(live.online) && { online: live.online }, ...Array.isArray(live.wipe) && { wipe: live.wipe.filter(path => /^(codes|rooms)\/[\w-]+$/.test(path)) } };
 }
 function save(...parts) {
   try {
@@ -133,4 +136,4 @@ function restore(text) {
 
 const newId = kind => kind + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-if (typeof module === 'object') module.exports = { KEY, packVisit, readVisit, packMatch, tidy, tidyMatch, load, save, backup, restore, newId, use: next => { db = next; }, data: () => db };
+if (typeof module === 'object') module.exports = { KEY, packVisit, readVisit, packMatch, tidy, tidyMatch, load, save, backup, restore, newId, isId, words, isLink, use: next => { db = next; }, data: () => db };
