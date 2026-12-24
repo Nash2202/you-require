@@ -4,7 +4,7 @@
 
 if (typeof module === 'object') Object.assign(globalThis, require('./board.js'), require('./outs.js'), require('./games.js'), require('./drills.js'));
 
-const KEY = 'the-darts-hub';
+const KEY = 'you-require', OLD_KEY = 'the-darts-hub';   // it started out as The Darts Hub, so anything saved under that name still loads
 const FRESH = () => ({
   players: [], matches: [], drills: [], outs: {},
   set: { me: '', caller: false, hints: true, ask: true, pad: 'total', form: 10, setup: null, quiz: { range: '61-100', hand: 3 } },
@@ -96,7 +96,7 @@ const PARTS = {
 const spot = part => part === 'core' ? KEY : `${KEY}-${part}`;
 
 function load() {
-  const read = part => { try { return JSON.parse(localStorage.getItem(spot(part))); } catch { return null; } };
+  const read = part => { try { return JSON.parse(localStorage.getItem(spot(part)) ?? localStorage.getItem(spot(part).replace(KEY, OLD_KEY))); } catch { return null; } };
   const core = read('core') ?? {}, live = read('live') ?? {};
   db = tidy({ ...core, matches: read('matches') ?? [], drills: read('drills') ?? [] });
   const match = tidyMatch(live.match), drill = drillOf(live.drill?.id) && Array.isArray(live.drill.log) ? live.drill : null;
@@ -115,7 +115,7 @@ const backup = () => JSON.stringify({ ...PARTS.core(), matches: PARTS.matches(),
 function restore(text) {
   let raw = null;
   try { raw = JSON.parse(text); } catch { /* not a backup */ }
-  if (raw?.app !== KEY) return null;
+  if (raw?.app !== KEY && raw?.app !== OLD_KEY) return null;
   const from = tidy(raw), had = { players: db.players.length, matches: db.matches.length };
   const join = (mine, theirs, key) => [...mine, ...theirs.filter(t => !mine.some(m => key(m) === key(t)))];
   db.players = join(db.players, from.players, p => p.id);

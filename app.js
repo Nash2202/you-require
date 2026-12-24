@@ -35,7 +35,7 @@ $('#file').addEventListener('change', async e => {
   e.target.value = '';
   if (!file) return;
   const got = restore(await file.text().catch(() => ''));
-  if (!got) { toast('That file isn’t a Darts Hub backup'); return; }
+  if (!got) { toast('That file isn’t a You Require backup'); return; }
   toast(got.players || got.matches ? `Restored ${plural(got.players, 'player')} and ${plural(got.matches, 'match', 'matches')}` : 'Everything in that backup is already here');
   tab('players');
 });

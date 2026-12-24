@@ -1,6 +1,8 @@
-# The Darts Hub
+# You Require
 
-Score darts against friends, or against a computer that plays to your own average. Learn your outs, practise with proper drills, and see how you're getting on.
+A darts app, named after what the caller says when you're on a finish.
+
+Score against friends, or against a computer that plays to your own average. Learn your outs, practise with proper drills, and see how you're getting on.
 
 **Play**
 

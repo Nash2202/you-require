@@ -135,6 +135,6 @@ const PROFILE_DO = {
       save('core', 'matches', 'drills'); tab('players'); toast(`${p.name} deleted`);
     });
   },
-  savebackup() { give(new Blob([backup()], { type: 'application/json' }), `darts-hub-backup-${today()}.json`); },
+  savebackup() { give(new Blob([backup()], { type: 'application/json' }), `you-require-backup-${today()}.json`); },
   pickbackup() { $('#file').click(); },
 };

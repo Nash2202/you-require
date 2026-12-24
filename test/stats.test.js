@@ -96,6 +96,12 @@ test('restoring a backup twice adds nothing the second time, and junk is refused
   const text = store.backup(); fresh();
   assert.deepEqual(store.restore(text), { players: 1, matches: 2 }); assert.deepEqual(store.restore(text), { players: 0, matches: 0 });
   assert.equal(store.data().drills.length, 1); assert.equal(store.data().outs.a.box[96], 3); assert.equal(store.data().set.me, 'a');
+  const old = JSON.parse(text); old.app = 'the-darts-hub'; fresh(); assert.deepEqual(store.restore(JSON.stringify(old)), { players: 1, matches: 2 }, 'backups from when it was The Darts Hub still work');
+  const kept = { 'the-darts-hub': JSON.stringify({ players: [{ id: 'a', name: 'A', guess: 45 }], set: { me: 'a' } }), 'the-darts-hub-matches': JSON.stringify(old.matches) };
+  globalThis.localStorage = { setItem: (k, v) => { kept[k] = v; }, getItem: k => kept[k] ?? null };
+  store.load(); assert.equal(store.data().players[0].name, 'A'); assert.equal(store.data().matches.length, 2);
+  store.save('core', 'matches'); assert.ok(kept['you-require'] && kept['you-require-matches']);
+  store.data().matches = []; store.save('matches'); store.load(); assert.equal(store.data().matches.length, 0, 'the old copy doesn’t come back once there’s a new one');
   for (const bad of ['', '{}', 'null', '[]', '{"app":"something-else"}']) assert.equal(store.restore(bad), null);
   const odd = store.tidy({ players: [{ id: '<b>', name: 'x' }, { id: 'ok', name: '  a   b  ', guess: 9999 }, null], matches: [{ id: 'x', game: 'x01', who: [{ id: 'ok' }], log: 'T20.S5.Z' }, { id: 'y', game: 'nope' }, 7], set: { form: 3, pad: 'x' } });
   assert.deepEqual(odd.players.map(p => [p.name, p.guess]), [['a b', 40]]); assert.equal(odd.matches.length, 0); assert.equal(odd.set.form, 10);

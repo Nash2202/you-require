@@ -1,6 +1,6 @@
 // Opens instantly from the saved copy, with or without signal, then fetches the
 // latest files in the background and tells the page if there's a newer version.
-const APP = 'darts-hub';
+const APP = 'you-require';
 const FILES = ['./', 'style.css', 'board.js', 'outs.js', 'bot.js', 'games.js', 'stats.js', 'drills.js', 'quiz.js', 'store.js',
   'ui.js', 'play.js', 'trainer.js', 'practice.js', 'profile.js', 'app.js', 'manifest.webmanifest',
   'fonts/league-gothic.woff2', 'fonts/libre-franklin.woff2',

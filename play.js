@@ -35,9 +35,9 @@ function describe(match) {
 
 VIEWS.play = () => {
   const live = db.live.match, art = `<div class="art" aria-hidden="true">${boardSvg()}${heroDarts()}</div>`;
-  if (!db.players.length) return `<header class="hero">${art}<h1>The Darts<br>Hub</h1></header>${firstRun()}`;
+  if (!db.players.length) return `<header class="hero">${art}<h1>You<br>Require</h1></header>${firstRun()}`;
   const s = setup(), many = s.line.length;
-  return `<header class="hero">${art}<h1>The Darts<br>Hub</h1></header>
+  return `<header class="hero">${art}<h1>You<br>Require</h1></header>
   ${newVersion ? '<section class="strip"><div><b>There’s a new version</b><small>It takes a second</small></div><button class="btn main" data-do="update">Update</button></section>' : ''}
   ${live ? `<section class="strip"><div><b>${esc(scoreLine(live))}</b><small>${describe(live)}</small></div><button class="btn" data-do="binlive">End it</button><button class="btn main" data-do="resume">Carry on</button></section>` : ''}
   <section>
@@ -174,7 +174,7 @@ function routeLine(match, s) {
   const p = s.turn, rule = match.opt.out ?? 'double', like = playerOf(match.who[p].id)?.like ?? '';
   const on = !s.over && (s.started[p] || s.open) && !bot && !asking && wayOut(s.left[p], s.inHand, rule, like);
   if (!on) return '<div class="route"></div>';
-  const show = db.set.hints ? `<span class="chips">${on.map(d => `<b>${short(d)}</b>`).join('')}</span>` : `<span class="soft">${s.left[p]} is on</span>`;
+  const show = db.set.hints ? `<span class="chips">${on.map(d => `<b>${short(d)}</b>`).join('')}</span>` : `<b>You require ${s.left[p]}</b>`;
   return `<div class="route">${show}${db.set.pad === 'total' ? `<button class="btn go" data-do="outshot">Got it</button>` : ''}</div>`;
 }
 
