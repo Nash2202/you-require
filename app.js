@@ -30,6 +30,8 @@ document.addEventListener('keydown', e => {
 });
 document.addEventListener('input', e => { if (e.target.id === 'botavg') $('#botavgout').textContent = e.target.value; });
 $('#sheet').addEventListener('click', e => { if (e.target === e.currentTarget) closeSheet(); });   // a tap outside the sheet
+$('#sheet').addEventListener('close', colourClock);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', colourClock);
 $('#file').addEventListener('change', async e => {
   const [file] = e.target.files;
   e.target.value = '';

@@ -153,7 +153,7 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
 
 .hero { position: relative; overflow: hidden; height: calc(var(--top) + 184px); background: var(--red); color: #fff; }
 .hero h1 { position: absolute; z-index: 1; left: var(--side); top: calc(var(--top) + 26px); font: 400 60px/.88 var(--big); letter-spacing: .005em; }
-.art { position: absolute; top: calc(var(--top) - 22px); left: clamp(108px, 100% - 272px, 50%); width: 470px; height: 470px; }
+.art { position: absolute; top: calc(var(--top) + 12px); left: clamp(120px, 100% - 238px, 50%); width: 400px; height: 400px; }
 .art svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .art .board .rim { stroke: none; }
 .darts .shade { fill: #0005; } .darts .tip { fill: #d7d9da; } .darts .barrel { fill: #a9adb0; } .darts .grip { stroke: #5d6164; stroke-width: 2.2; } .darts .stem { fill: #111; } .darts .fly { fill: #fff; } .darts .fold { fill: #d5d5d2; }
