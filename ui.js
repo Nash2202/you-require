@@ -78,6 +78,7 @@ function openSheet(html) {
   sheet().innerHTML = html;
   if (!sheet().open) sheet().showModal();
   sheet().scrollTop = 0;
+  colourClock();
 }
 const closeSheet = () => { if (sheet().open) sheet().close(); };
 const sheetTop = title => `<header><h2>${title}</h2><button class="bare" data-do="shut" aria-label="Close">${icon('cross')}</button></header>`;
@@ -86,6 +87,15 @@ let sure = null;
 function askFirst(title, text, yes, then) {
   sure = then;
   openSheet(`${sheetTop(title)}<p>${text}</p><div class="pair"><button class="btn" data-do="shut">Cancel</button><button class="btn danger" data-do="sure">${yes}</button></div>`);
+}
+
+// The strip behind the phone's clock isn't part of the page, so tell it to match whatever is at the top of the screen
+function colourClock() {
+  const shade = el => (getComputedStyle(el).backgroundColor.match(/[\d.]+/g) ?? []).map(Number), head = $('#view header');
+  let colour = head ? shade(head) : [];
+  if (colour.length < 3 || colour[3] === 0) colour = shade(document.body);   // the header is see-through
+  const light = sheet().open ? 1 / 3 : 1;   // the page is dimmed behind a sheet
+  $('meta[name=theme-color]')?.setAttribute('content', `rgb(${colour.slice(0, 3).map(v => Math.round(v * light)).join(', ')})`);
 }
 
 /* ---------- moving between screens ---------- */
@@ -104,6 +114,7 @@ function render() {
   $('#view').innerHTML = VIEWS[name](view);
   $('#tabs').hidden = !TABS.includes(name) && !view.keepTabs;
   for (const b of $('#tabs').children) b.toggleAttribute('aria-current', b.dataset.do === 'tab ' + root.dataset.tab);
+  colourClock();
   VIEWS[name].after?.(view);
 }
 function goTo(name, args = {}) {
