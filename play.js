@@ -130,7 +130,7 @@ VIEWS.match = () => {
   </div>`;
 };
 VIEWS.match.after = () => { const list = $('.marker'); if (list) list.scrollTop = list.scrollHeight; stayAwake(true); };
-VIEWS.match.leave = () => { turnId++; bot = null; hush(); stayAwake(false); delete db.live.view; save('live'); };
+VIEWS.match.leave = () => { turnId++; bot = null; if (db.live.match) hush(); stayAwake(false); delete db.live.view; save('live'); };   // the call for a match that's just been won gets to finish
 
 function scoreX01(match, s, n) {
   const leg = s.legs.at(-1), sets = match.opt.sets > 1;
@@ -296,19 +296,12 @@ function afterThrow(before) {
   if (isBot(match, s.turn)) botTurn();
 }
 
-// What the caller says, and the message when a leg is won
+// Calls the visit, and puts up a message when a leg is won
 function announce(match, before, s) {
-  if (match.game !== 'x01') { if (match.game === 'high') { const got = s.points[before.turn] - before.points[before.turn]; say(got ? inWords(got) : 'No score', got === 180); } return; }
+  if (db.set.caller) call(callsFor(match));
+  if (match.game !== 'x01' || s.over) return;
   const leg = s.legs.at(s.legs.length > before.legs.length ? -2 : -1), v = leg.visits.at(-1), name = match.who[v.p].name;
-  if (v.out) {
-    const darts = sum(leg.visits.filter(x => x.p === v.p).map(x => x.used)), nth = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'][before.leg];
-    say(s.over ? `Game shot, and the match, ${name}` : `Game shot, and the ${nth ? nth + ' ' : ''}leg, ${name}`, true);
-    if (!s.over) toast(`Leg to ${name}, ${plural(darts, 'dart')}, finishing on ${v.from}`, 4200);
-    return;
-  }
-  say(v.got ? inWords(v.got) : 'No score', v.got === 180);
-  const next = s.turn, left = s.left[next];
-  if (match.who.length > 1 && !isBot(match, next) && s.started[next] && canFinish(left, 3, match.opt.out)) say(`${match.who[next].name}, you require ${inWords(left)}`);
+  if (v.out) toast(`Leg to ${name}, ${plural(sum(leg.visits.filter(x => x.p === v.p).map(x => x.used)), 'dart')}, finishing on ${v.from}`, 4200);
 }
 
 const wait = ms => new Promise(done => setTimeout(done, ms));
@@ -352,6 +345,8 @@ function finished() {
   save('live');
   swap('result', { match, fresh: true });
 }
+
+const callerToggle = () => toggle('flip caller', db.set.caller, 'Caller', 'Calls every score, in your phone’s own voice. If you can’t hear it, turn your phone up');
 
 /* ---------- how it finished ---------- */
 
@@ -465,21 +460,21 @@ const PLAY_DO = {
   matchmenu() {
     const match = db.live.match, x01 = match.game === 'x01';
     openSheet(`${sheetTop('This match')}
-      ${toggle('flip caller', db.set.caller, 'Caller', 'Reads out every score')}
+      ${callerToggle()}
       ${x01 ? toggle('flip hints', db.set.hints, 'Show finishes', 'The route when you’re on one') + toggle('flip ask', db.set.ask, 'Ask about doubles', 'Needed for your checkout percentage when you type whole visits') : ''}
       <button class="btn danger wide" data-do="endmatch">End this match early</button>`);
   },
-  flip(what) { db.set[what] = !db.set[what]; save('core'); if (what === 'caller' && db.set.caller) say('Game on'); for (const b of sheet().querySelectorAll(`[data-do="flip ${what}"]`)) b.setAttribute('aria-checked', db.set[what]); if (!sheet().open) render(); else { const top = sheet().scrollTop; render(); sheet().scrollTop = top; } },
+  flip(what) { db.set[what] = !db.set[what]; save('core'); if (what === 'caller') if (db.set.caller) call([{ words: 'Game on' }]); else hush(); for (const b of sheet().querySelectorAll(`[data-do="flip ${what}"]`)) b.setAttribute('aria-checked', db.set[what]); if (!sheet().open) render(); else { const top = sheet().scrollTop; render(); sheet().scrollTop = top; } },
   endmatch() { askFirst('End this match?', 'It won’t count as a win or a loss. The darts you’ve thrown still count towards your average.', 'End it', () => { stopLive(); back(); }); },
   binmatch(id) { askFirst('Delete this match?', 'It comes out of everyone’s stats. This can’t be undone.', 'Delete', () => { db.matches = db.matches.filter(m => m.id !== id); save('matches'); back(); toast('Match deleted'); }); },
 };
 
 function begin(match) { db.live.match = match; typed = ''; times = 'S'; asking = null; bot = null; db.live.view = 'match'; db.live.seen = Date.now(); save('live'); goTo('match'); go(); }
-function go() { const match = db.live.match, s = play(match); db.live.view = 'match'; if (!match.log.length) say(match.who.length > 1 ? `${match.who[s.turn].name} to throw first. Game on` : 'Game on'); if (isBot(match, s.turn)) botTurn(); }
+function go() { const match = db.live.match, s = play(match); db.live.view = 'match'; if (!match.log.length) call([{ words: match.who.length > 1 ? `${match.who[s.turn].name} to throw first. Game on` : 'Game on' }]); if (isBot(match, s.turn)) botTurn(); }
 // Ends a match early. What's been thrown is kept if there's enough of it to mean anything.
 function stopLive() {
   const match = db.live.match;
-  turnId++; bot = null;
+  turnId++; bot = null; hush();
   delete db.live.match; delete db.live.view;
   if (match.game === 'x01' && match.log.length >= 2 && match.who.some(w => w.id)) { match.stopped = true; db.matches.push(match); save('matches'); }
   save('live');

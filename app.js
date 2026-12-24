@@ -13,6 +13,7 @@ document.addEventListener('click', e => {
   const [name, ...rest] = button.dataset.do.split(' ');
   if (view.name === 'match' && SCORE_KEYS.includes(name) && performance.now() < calm) return;
   DO[name]?.(...rest);
+  wakeCaller();
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.matches?.('input')) {
