@@ -56,11 +56,21 @@ function callsFor(match) {
 //   - mute it when the phone's on silent, unless the page says it's playing media and has just played something
 //   - can come back from the background paused, or stuck
 //   - lose anything said straight after something else has been cut off
-// So this says one thing at a time, holds on to it until it's finished, and has another go if it never starts.
-const { call, hush, wakeCaller } = (() => {
+//   - take up to a second to start each line
+//   - sometimes don't say when they've finished one, and then won't start another until they're told to stop
+// So this says as much as it can in one go, works out for itself when that ought to be finished, and never keeps a new score
+// waiting for an old one. If a line doesn't start, it has another go.
+const together = calls => calls.reduce((lines, { words, loud = false }) => {
+  const last = lines.at(-1);
+  if (last?.loud === loud) last.words += (/[.!]$/.test(last.words) ? ' ' : '. ') + words; else lines.push({ words, loud });
+  return lines;
+}, []);
+const { call, hush, wakeCaller, callerLag } = (() => {
   const phone = globalThis.speechSynthesis, iPhone = 'standalone' in (globalThis.navigator ?? {});
   let waiting = [], now = null, timer = 0, clearAt = 0, awake = false, media = false, warned = false, silence = null;
   let tapping = false, allowed = false;   // whether a tap is being dealt with right now, and whether one has set the voice off yet
+  let due = 0, hurry = false;             // when this line ought to be finished, and whether there's a newer one waiting for it
+  let lag = 0, deaf = false;              // how long the last line took to start, and whether the phone has stopped telling us anything
   const after = (ms, then) => { clearTimeout(timer); timer = setTimeout(then, ms); };
 
   // Gets it past the silent switch, by playing a twentieth of a second of nothing
@@ -79,42 +89,47 @@ const { call, hush, wakeCaller } = (() => {
     const all = phone.getVoices().map(v => [v, v.lang.replace('_', '-')]), british = all.filter(([, lang]) => /^en-GB/i.test(lang));
     return (british.find(([v]) => /\b(daniel|arthur|male|ryan|george)\b/i.test(v.name)) ?? british[0])?.[0];
   }
-  function stop() {
-    clearTimeout(timer);
-    if (!now) return;
-    now = null; phone.cancel(); clearAt = Date.now() + 250;
-  }
+  function clear() { clearTimeout(timer); now = null; phone.cancel(); clearAt = Date.now() + 250; }
+  function stop() { if (now) clear(); else clearTimeout(timer); }
   function next() {
     clearTimeout(timer); now = null;
     if (!waiting.length) return;
     if (Date.now() < clearAt) after(clearAt - Date.now(), next); else start(waiting.shift());
   }
+  const skip = () => { stop(); next(); };
+  const longest = line => 1500 + line.words.length * 120;   // plenty for even a slow voice
   function start(line, again) {
-    const talk = now = new SpeechSynthesisUtterance(line.words), voice = again || iPhone ? null : findVoice();
+    const talk = now = new SpeechSynthesisUtterance(line.words), voice = again || iPhone ? null : findVoice(), asked = Date.now();
+    due = Infinity; hurry = false;
     Object.assign(talk, { lang: 'en-GB', rate: line.loud ? .85 : 1, pitch: line.loud ? 1.15 : 1 }, voice && { voice });
     const failed = () => {
       stop();
-      if (!again) { after(250, () => start(line, true)); return; }
-      waiting = [];
+      if (!again && !deaf) { after(250, () => start(line, true)); return; }
       if (!warned) toast('The caller isn’t working. Try closing the app and opening it again.', 6000);
-      warned = true;
+      warned = deaf = true;   // it could still be talking, so from now on give it time to, and don't say anything twice
+      next();
     };
-    talk.onstart = () => { if (now === talk) after(9000, next); };   // in case it never says it's finished
+    talk.onstart = () => {
+      if (now !== talk) return;
+      deaf = false; lag = Date.now() - asked; due = Date.now() + 600 + line.words.length * 80;
+      if (!hurry) after(longest(line), skip);   // in case it never says it's finished
+    };
     talk.onend = () => { if (now === talk) next(); };
     talk.onerror = () => { if (now === talk) failed(); };
     openUp();
     if (tapping) allowed = true;
     phone.speak(talk);
     if (phone.paused) phone.resume();
-    after(3000, failed);
+    after(deaf ? longest(line) : 3000, failed);
   }
 
-  // Says these next. Anything still waiting its turn is out of date by now, so it's dropped. So is anything the phone wouldn't
-  // say yet, because it doesn't let on, and everything after it would be stuck in the queue.
+  // Says these next. Anything still waiting its turn is out of date by now, so it's dropped, and whatever's being said gets a
+  // moment to finish and no more. Anything the phone wouldn't say yet is dropped too, because it doesn't let on, and everything
+  // after it would be stuck in the queue.
   function call(calls) {
     if (!phone || !db.set.caller || document.hidden || !calls.length || !(allowed || tapping)) return;
-    waiting = [...calls];
-    if (!now) next();
+    waiting = together(calls);
+    if (!now) next(); else { hurry = true; after(Math.min(700, Math.max(0, due - Date.now())), skip); }
   }
   const hush = () => { waiting = []; stop(); };
   // Run at the end of every tap, so that the first one in a match gets the voice going, ready to call the computer's scores.
@@ -132,9 +147,9 @@ const { call, hush, wakeCaller } = (() => {
   }
   if (phone) {
     for (const type of ['click', 'keydown']) addEventListener(type, () => { tapping = true; allowed ||= !iPhone; setTimeout(() => { tapping = false; }); }, { capture: true });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) { hush(); awake = false; } });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { waiting = []; clear(); awake = false; } });
   }
-  return { call, hush, wakeCaller };
+  return { call, hush, wakeCaller, callerLag: () => lag };
 })();
 
-if (typeof module === 'object') module.exports = { inWords, callsFor };
+if (typeof module === 'object') module.exports = { inWords, callsFor, together };

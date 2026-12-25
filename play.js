@@ -118,7 +118,7 @@ let typed = '', times = 'S', asking = null;   // what's been keyed in so far
 let bot = null;                               // the computer's visit while it's being shown: { p, marks, darts }
 let turnId = 0;                               // goes up whenever a running computer visit should stop
 let calm = 0;                                 // score keys are ignored until this time, so a double tap can't score for the next player too
-const SCORE_KEYS = ['digit', 'quick', 'enter', 'bust', 'outshot', 'dart'];
+const SCORE_KEYS = ['digit', 'enter', 'bust', 'outshot', 'dart'];
 const settle = () => { calm = performance.now() + 350; };
 
 const isBot = (match, p) => 'bot' in match.who[p];
@@ -186,7 +186,7 @@ function routeLine(match, s) {
   const on = !s.over && (s.started[p] || s.open) && !bot && !asking && wayOut(s.left[p], s.inHand, rule, like);
   if (!on) return '<div class="route"></div>';
   const show = db.set.hints ? `<span class="chips">${on.map(d => `<b>${short(d)}</b>`).join('')}</span>` : `<b>You require ${s.left[p]}</b>`;
-  return `<div class="route">${show}${db.set.pad === 'total' && !s.visit.length && online.mayScore(match, p) ? `<button class="btn go" data-do="outshot">Got it</button>` : ''}</div>`;
+  return `<div class="route">${show}${db.set.pad === 'total' && !s.visit.length && online.mayScore(match, p) ? '<button class="btn go" data-do="outshot">Got it</button><button class="btn" data-do="bust">Bust</button>' : ''}</div>`;
 }
 
 function scoreCricket(match, s, n) {
@@ -225,7 +225,7 @@ const key = (act, text, cls = '', label = '') => `<button class="key ${cls}" dat
 function padFor(match, s) {
   if (s.over) return '';
   const p = s.turn;
-  if (match.game === 'x01' || match.game === 'high') return db.set.pad === 'total' && !s.visit.length ? totalPad(match, s) : dartPad(s, { swap: !s.visit.length });
+  if (match.game === 'x01' || match.game === 'high') return db.set.pad === 'total' && !s.visit.length ? totalPad() : dartPad(s, { swap: !s.visit.length });
   if (match.game === 'clock') { const want = clockDart(s.at[p], s.part), n = s.at[p]; return bigKeys([['M', 'Miss'], [want, n === 21 ? 'Bull' : s.part === 'any' ? String(n) : short(want)]]); }
   if (match.game === 'shanghai') { const n = s.round + 1; return bigKeys([['M', 'Miss'], ['S' + n, String(n)], ['D' + n, 'D' + n], ['T' + n, 'T' + n]]); }
   if (match.game === 'halve') {
@@ -239,17 +239,16 @@ function padFor(match, s) {
 }
 const bigKeys = list => `<div class="keys big n${list.length}">${list.map(([d, text], i) => key(`dart ${d}`, text, i ? 'hot' : '')).join('')}</div><div class="keys foot">${key('undo', `${icon('undo')} Undo`)}</div>`;
 
-function totalPad(match, s) {
-  const left = match.game === 'x01' ? s.left[s.turn] : 999, low = left <= 180;
-  const L = [26, 41, 45, 60], R = [81, 85, 100, 140], quick = v => v <= left && v !== left - 1 ? key(`quick ${v}`, v, 'quick') : '<span class="key off"></span>';
-  return `<div class="entry"><button class="bare" data-do="undo" aria-label="Undo">${icon('undo')}</button><output id="typed" class="${typed ? '' : 'empty'}">${typed || 'Type your score'}</output><button class="text" data-do="padmode">Each dart</button></div>
-    <div class="keys total">${[1, 4, 7].map((n, r) => quick(L[r]) + key(`digit ${n}`, n) + key(`digit ${n + 1}`, n + 1) + key(`digit ${n + 2}`, n + 2) + quick(R[r])).join('')}
-    ${quick(L[3])}${key('rub', icon('rub'), '', 'Delete')}${key('digit 0', 0)}${key('enter', 'OK', 'hot')}${low ? key('bust', 'Bust', 'quick') : quick(R[3])}</div>`;
+const undoButton = (label = '') => `<button class="bare undo" data-do="undo"${label ? ` aria-label="${label}"` : ''}>${icon('undo')} Undo</button>`;
+
+function totalPad() {
+  return `<div class="entry">${undoButton()}<output id="typed" class="${typed ? '' : 'empty'}">${typed || 'Type your score'}</output><button class="text" data-do="padmode">Each dart</button></div>
+    <div class="keys sums">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => key(`digit ${n}`, n)).join('')}${key('rub', icon('rub'), '', 'Delete')}${key('digit 0', 0)}${key('enter', 'OK', 'hot')}</div>`;
 }
 // Every number, with single, double and treble across the top. "only" fixes it to one of those.
 function dartPad(s, { list, only, swap, wide, quiz } = {}) {
   const now = only ?? times, nums = list ?? [...Array(20)].map((_, i) => i + 1);
-  return `${swap ? `<div class="entry"><button class="bare" data-do="undo" aria-label="Undo">${icon('undo')}</button>${chips(s.visit, 3)}<button class="text" data-do="padmode">Whole visit</button></div>` : only || wide || quiz ? '' : `<div class="entry"><button class="bare" data-do="undo" aria-label="Undo">${icon('undo')}</button>${chips(s.visit, 3)}<span class="sum">${sum(s.visit.map(worth)) || ''}</span></div>`}
+  return `${swap ? `<div class="entry">${undoButton()}${chips(s.visit, 3)}<button class="text" data-do="padmode">Whole visit</button></div>` : only || wide || quiz ? '' : `<div class="entry">${undoButton()}${chips(s.visit, 3)}<span class="sum">${sum(s.visit.map(worth)) || ''}</span></div>`}
     ${only ? '' : `<div class="pick times" role="group" aria-label="Ring">${[['S', 'Single'], ['D', 'Double'], ['T', 'Treble']].map(([v, t]) => `<button data-do="times ${v}" aria-pressed="${now === v}">${t}</button>`).join('')}</div>`}
     <div class="keys ${wide ? 'few' : 'nums'}">${nums.map(n => key(`dart ${now}${n}`, n, now === 'S' ? '' : now === 'D' ? 'dbl' : 'trb')).join('')}${only ? '' : wide ? key('dart S25', '25') + key('dart D25', 'Bull') : key('dart S25', '25')}</div>
     <div class="keys foot">${only || wide ? key('undo', `${icon('undo')} Undo`) : ''}${quiz ? '' : key('dart M', 'Miss')}${only === 'T' || wide ? '' : key('dart D25', 'Bull')}</div>`;
@@ -262,7 +261,7 @@ function askPad() {
 function botPad(match, s) {
   const { p, marks, darts } = bot, total = sum(darts.map(worth)), bust = bot.done && match.game === 'x01' && bot.got === 0 && total > 0;
   return `<button class="bots" data-do="hurry" aria-label="Skip ahead">${boardSvg({ darts: marks, label: 'Where the computer’s darts landed' })}</button>
-    <div class="entry"><button class="bare" data-do="undo" aria-label="Undo your last score">${icon('undo')}</button>${match.game === 'x01' ? chips(darts, 3) : `<span class="soft">${esc(match.who[p].name)} is throwing</span>`}<strong>${match.game === 'x01' || match.game === 'high' ? bust ? 'Bust' : bot.done ? bot.got ?? total : total || '' : ''}</strong></div>`;
+    <div class="entry">${undoButton('Undo your last score')}${match.game === 'x01' ? chips(darts, 3) : `<span class="soft">${esc(match.who[p].name)} is throwing</span>`}<strong>${match.game === 'x01' || match.game === 'high' ? bust ? 'Bust' : bot.done ? bot.got ?? total : total || '' : ''}</strong></div>`;
 }
 
 // While the score's coming from the other phone
@@ -379,7 +378,7 @@ function finished() {
   if (view.name === 'play') render();
 }
 
-const callerToggle = () => toggle('flip caller', db.set.caller, 'Caller', 'Calls every score, in your phone’s own voice. If you can’t hear it, turn your phone up');
+const callerToggle = () => toggle('flip caller', db.set.caller, 'Caller', db.set.caller && callerLag() > 1200 ? `Your phone took ${fix1(callerLag() / 1000)} seconds to start the last call, so it can sound behind` : 'Calls every score, in your phone’s own voice. If you can’t hear it, turn your phone up');
 
 /* ---------- how it finished ---------- */
 
@@ -498,7 +497,6 @@ const PLAY_DO = {
   digit(d) { if (typed.length < 3) setTyped(typed === '0' ? d : typed + d); },
   rub() { setTyped(typed.slice(0, -1)); },
   enter() { if (typed) enterTotal(+typed); else toast('Type your score, or 0 for a miss'); },
-  quick(v) { enterTotal(+v); },
   bust() { enterTotal(0, true); },
   outshot() { const match = db.live.match, s = play(match); enterTotal(s.left[s.turn]); },
   used(d) { const { left, got } = asking; asking = null; askTries(left, got, +d, true); },
@@ -509,6 +507,7 @@ const PLAY_DO = {
   undo() {
     if (view.name === 'drill') { undoDrill(); return; }
     if (view.name !== 'match') { trainerUndo(); return; }
+    if (typed && $('#typed')) { setTyped(''); return; }   // half a score goes first, so this can't take back the last one by surprise
     turnId++; bot = null; asking = null; typed = ''; hush();
     const match = db.live.match;
     if (online.forMatch(match) && match.log.length && !mayUndo(match)) toast(`${online.them()}’s phone put that one in, so it has to be undone there`);

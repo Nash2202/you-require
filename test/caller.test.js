@@ -1,6 +1,6 @@
 'use strict';
-const test = require('node:test'), assert = require('node:assert/strict');
-const { inWords, callsFor } = require('../caller.js'), { play, addDart, botDart } = require('../games.js');
+const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+const { inWords, callsFor, together } = require('../caller.js'), { play, addDart, botDart } = require('../games.js');
 
 const liam = { id: 'a', name: 'Liam' }, dad = { id: 'b', name: 'Dad' }, bot = { bot: 45, name: 'Shadow' };
 const got = (n, used = 3) => ({ got: n, used, tries: 0 }), match = (game, opt, who, ...log) => ({ id: 'm', at: 1, game, opt, who, log });
@@ -64,4 +64,47 @@ test('whole matches of every game are called from start to finish', () => {
     }
     assert.match(last.at(-1), /^(Game shot|One wins|Two wins|Three wins|It’s a draw)/, `${game} ended with “${last.at(-1)}”`);
   }
+});
+
+test('lines that are said the same way are said in one go', () => {
+  assert.deepEqual(together(callsFor(match('x01', { start: 201, legs: 2 }, [liam, dad], got(100), got(161), got(45)))), [{ words: 'forty-five. Dad, you require forty', loud: false }]);
+  assert.deepEqual(together([{ words: 'one hundred and eighty', loud: true }, { words: 'Dad, you require forty' }]).map(l => l.words), ['one hundred and eighty', 'Dad, you require forty'], 'a 180 gets shouted, so it stands on its own');
+  assert.deepEqual(together([{ words: 'Shanghai!', loud: true }, { words: 'Game shot, Liam', loud: true }]).map(l => l.words), ['Shanghai! Game shot, Liam']);
+});
+
+// The caller on a pretend phone, with a pretend clock. "slow" is how long the voice takes to start. "forgets" is what iPhones do
+// now and then: it never says it's finished, and won't start anything else until it's told to cancel. The first few can be "stuck".
+const caller = new vm.Script(fs.readFileSync(path.join(__dirname, '../caller.js'), 'utf8'));
+function voice({ slow = 300, forgets = false, stuck = 0 } = {}) {
+  let clock = 0, jobs = [], talking = null, queue = [], tap;
+  const heard = [], toasts = [], clearTimeout = job => { jobs = jobs.filter(j => j !== job); }, setTimeout = (run, ms = 0) => { const job = { at: clock + ms, run }; jobs.push(job); return job; };
+  const pass = ms => { const end = clock + ms; for (let next; (next = jobs.filter(j => j.at <= end).sort((a, b) => a.at - b.at)[0]);) { clearTimeout(next); clock = next.at; next.run(); } clock = end; };
+  const go = () => {
+    if (talking || !queue.length) return;
+    const talk = talking = queue.shift(), mine = run => () => { if (talking === talk) run(); };
+    if (stuck > 0) { stuck--; return; }
+    setTimeout(mine(() => { heard.push({ words: talk.text, at: clock }); talk.onstart(); setTimeout(mine(() => { if (forgets) return; talking = null; talk.onend(); go(); }), 300 + talk.text.length * 65); }), slow);
+  };
+  const phone = vm.createContext({ setTimeout, clearTimeout, Date: { now: () => clock }, navigator: {}, document: { hidden: false, addEventListener() {} }, addEventListener: (type, run) => { tap = run; },
+    speechSynthesis: { getVoices: () => [], speak(talk) { queue.push(talk); go(); }, cancel() { queue = []; talking = null; } }, SpeechSynthesisUtterance: class { constructor(text) { this.text = text; } },
+    db: { set: { caller: true } }, view: { name: 'match' }, toast: words => toasts.push(words) });
+  caller.runInContext(phone); tap();
+  // Calls a score, waits a while, and gives back how long it was before anybody heard it
+  const score = (n, wait) => { const at = clock, before = heard.length; vm.runInContext('call', phone)([{ words: inWords(n) }, { words: 'Dad, you require one hundred and one' }]); pass(wait); return () => (heard.slice(before).find(h => h.words.startsWith(inWords(n)))?.at ?? Infinity) - at; };
+  return { heard, toasts, score };
+}
+
+test('a new score never waits for an old one, even when the phone doesn’t say it’s finished', () => {
+  // Straight away if the last one's had time to be said. If not it gets a moment to finish, and a quarter of a second after that.
+  for (const slow of [40, 300, 700]) for (const forgets of [false, true]) for (const [wait, most] of [[1000, 950], [3000, 950], [5000, 950], [7000, 250], [20000, 0]]) {
+    const v = voice({ slow, forgets }), waits = [60, 45, 100, 26, 85, 41].map(n => v.score(n, wait)), worst = () => Math.max(...waits.map(w => w()).filter(w => w < Infinity));
+    v.score(60, 20000);
+    assert.ok(worst() <= slow + most, `${worst()} is too long to wait, with ${JSON.stringify({ slow, forgets, wait })}`); assert.deepEqual(v.toasts, []);
+    if (wait > 5000) assert.equal(v.heard.length, 7, 'every one of them, once each');
+  }
+});
+
+test('has another go when the voice sticks, and owns up if it won’t work', () => {
+  const once = voice({ stuck: 1 }); assert.ok(once.score(60, 9000)() < 4000); assert.equal(once.heard.length, 1); assert.deepEqual(once.toasts, []);
+  const broken = voice({ stuck: 99 }); broken.score(60, 9000); broken.score(45, 9000); assert.equal(broken.toasts.length, 1);
 });
