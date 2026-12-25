@@ -77,11 +77,12 @@ const sheet = () => $('#sheet');
 function openSheet(html) {
   sheet().innerHTML = html;
   if (!sheet().open) sheet().showModal();
+  sheet().querySelector('h2')?.focus({ preventScroll: true });   // or the browser picks the cross, and puts a box round it
   sheet().scrollTop = 0;
   colourClock();
 }
 const closeSheet = () => { if (sheet().open) sheet().close(); };
-const sheetTop = title => `<header><h2>${title}</h2><button class="bare" data-do="shut" aria-label="Close">${icon('cross')}</button></header>`;
+const sheetTop = title => `<header><h2 tabindex="-1">${title}</h2><button class="bare" data-do="shut" aria-label="Close">${icon('cross')}</button></header>`;
 // Asks before doing something that can't be undone
 let sure = null;
 function askFirst(title, text, yes, then) {

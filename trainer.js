@@ -186,6 +186,6 @@ const TRAINER_DO = {
   lookup(n) { goTo('lookup', { n: +n }); },
   hand(d) { view.hand = +d; render(); },
   nextout(by) { view.n = Math.min(170, Math.max(2, view.n + +by)); render(); },
-  whoami() { openSheet(`${sheetTop('Who’s practising?')}<ul class="plain">${db.players.map(p => `<li><button class="row" data-do="iam ${p.id}"><span><b>${esc(p.name)}</b></span>${p.id === me().id ? icon('tick') : ''}</button></li>`).join('')}</ul>`); },
+  whoami() { openSheet(`${sheetTop('Who’s practising?')}<ul class="cards">${db.players.map(p => { const now = p.id === me().id; return `<li><button class="row" data-do="iam ${p.id}" aria-pressed="${now}">${icon('t-players')}<span><b>${esc(p.name)}</b></span>${now ? icon('tick') : ''}</button></li>`; }).join('')}</ul>`); },
   iam(id) { db.set.me = id; save('core'); closeSheet(); render(); },
 };

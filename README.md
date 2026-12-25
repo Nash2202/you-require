@@ -9,7 +9,7 @@ Score against friends, or against a computer that plays to your own average. Lea
 - 501, 301, 701 or any other start, with legs, sets, double in, master out and head starts
 - Cricket (normal, cut-throat or no points), Round the clock, Shanghai, Halve it, Killer and High score
 - One to eight players, any mix of people and computer players
-- Someone on their own phone, in the same room or miles away. You both keep the stats
+- Someone on another phone, in the same room or miles away. You both keep the stats
 - Type the whole visit or enter each dart, and swap between the two whenever you like
 - Undo as far back as you want, and pick up where you left off if the phone closes the app
 - A caller that reads out every score and tells you what you require, if you turn it on in **Players > Settings**
@@ -40,8 +40,8 @@ Do it in that order. On an iPhone, Safari and the Home Screen app keep separate 
 
 ## Play on two phones
 
-1. One of you taps a player under **Who's playing** and picks **Someone on their own phone**, then **Game on**. That gives you a six-digit code.
-2. The other taps **Join a match on another phone** and types it in. The match starts on both.
+1. You both pick **Someone on another phone** at the top of the Play screen.
+2. One of you picks the game and taps **Get a code**. The other taps **Enter a code** and types it in. The match starts on both.
 
 Every game works. Normally you each put in your own scores. If you're at the same board, one phone can keep score for both: pick **This phone** under the code, or turn on **Score for both of you here** in the match menu. The other phone follows along, and catches up on anything it missed, even whole matches.
 

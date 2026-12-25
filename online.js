@@ -306,7 +306,7 @@ const online = (() => {
   function settleUp(match, stop) {
     const other = them();
     if (stop && !match.log.length) { done(match); drop(other); return; }
-    if (stop) { match.stopped = true; toast(`${other} ended the match early`, 5000); }
+    if (stop) { match.stopped = true; if (view.name !== 'match') toast(`${other} ended the match early`, 5000); }   // the result says so itself
     finished();
   }
   // The other phone has left, or the room's not there any more. That's normal once a match is over. If they went without
