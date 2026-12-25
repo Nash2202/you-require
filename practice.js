@@ -73,9 +73,9 @@ function drillRun(drill, run) {
   const big = s.out ?? (n === 25 ? (s.aim[0] === 'D' ? 'Bull' : '25') : s.aim[0] === 'S' ? n : s.aim);
   const next = s.next?.length ? `Then ${s.next.map(short).join(', ')}` : s.note || `${drill.name}`;
   return `<div class="drill">
-    <header class="bar">${backButton('Stop')}<span>${s.step + 1} of ${s.steps}</span><button class="bare" data-do="undo" aria-label="Undo"${run.log.length ? '' : ' disabled'}>${icon('undo')}</button></header>
+    <header class="bar">${backButton('Stop')}<span>${s.step + 1} of ${s.steps}</span><button class="bare undo" data-do="undo"${run.log.length ? '' : ' disabled'}>${icon('undo')} Undo</button></header>
     <div class="prog thin"><i style="width:${s.step / s.steps * 100}%"></i></div>
-    <div class="ask-n green"><strong>${big}</strong><p>${next}</p><em>${drill.unit ? plural(s.score, 'dart') : `${minus(s.score)}${s.shirt ? `, ${s.shirt[1].toLowerCase()} shirt` : ' points'}`}</em></div>
+    <div class="ask-n green"><strong>${big}</strong><p>${next}</p><em>${drill.unit ? plural(s.score, 'dart') : `${minus(s.score)}${s.shirt ? `, ${s.shirt[1].toLowerCase()} shirt` : s.score === 1 ? ' point' : ' points'}`}</em></div>
     <div class="mid">${s.out ? `<div class="hint">${s.hide && !run.peek ? '<button class="btn" data-do="peek">Show me the route</button>' : chipRow(route)}</div>` : ''}${boardSvg({ lit: s.out ? (s.hide && !run.peek ? [] : [...new Set(route)]) : [s.aim], label: s.out ? `${s.out}` : spoken(s.aim) })}</div>
     <div class="dock"><p class="prompt">${s.ask}</p><div class="keys big n${s.keys.length}">${s.keys.map(([v, t], i) => key(`tally ${v}`, t, i ? 'hot' : '')).join('')}</div></div></div>`;
 }
