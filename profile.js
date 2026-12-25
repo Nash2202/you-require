@@ -4,7 +4,7 @@
 VIEWS.players = () => {
   const count = db.matches.length;
   return `<header class="head black"><h1>Players</h1></header>
-  <section>${db.players.length ? `<ul class="plain">${db.players.map(p => { const t = figures(db.matches, p.id, 'x01', lastFew()); return `<li><button class="row" data-do="profile ${p.id}"><span><b>${esc(p.name)}</b><small>${t.darts ? `${plural(played(db.matches, p.id).length, 'match', 'matches')}, ${t.bestLeg ? `best leg ${t.bestLeg} darts` : 'no 501 legs won yet'}` : 'No matches yet'}</small></span><strong>${t.darts ? fix1(average(t)) : '–'}</strong>${icon('on')}</button></li>`; }).join('')}</ul>` : '<p>Nobody here yet. Add yourself and your stats will build up as you play.</p>'}
+  <section>${db.players.length ? `<ul class="plain">${db.players.map(p => { const t = figures(db.matches, p.id, 'x01', lastFew()); return `<li><button class="row" data-do="profile ${p.id}"><span><b>${esc(p.name)}</b><small>${t.darts ? `${plural(played(db.matches, p.id).length, 'match', 'matches')}, ${t.bestLeg ? `best leg ${t.bestLeg} darts` : 'no 501 legs won yet'}` : 'No matches yet'}</small></span>${spark(averagesOver(db.matches, p.id, db.set.form))}<strong>${t.darts ? fix1(average(t)) : '–'}</strong>${icon('on')}</button></li>`; }).join('')}</ul>` : '<p>Nobody here yet. Add yourself and your stats will build up as you play.</p>'}
     <button class="row add" data-do="newplayer">${icon('plus')}<span>Add a player</span></button></section>
   <section><h2>Settings</h2>
     ${callerToggle()}
@@ -19,15 +19,16 @@ VIEWS.profile = v => {
   const p = playerOf(v.id);
   if (!p) return `<header class="bar">${backButton()}<span></span><span></span></header><section><p>This player has been deleted.</p></section>`;
   const now = figures(db.matches, p.id, 'x01', lastFew()), all = figures(db.matches, p.id, 'x01'), every = figures(db.matches, p.id), list = played(db.matches, p.id).reverse(), rows = averagesOver(db.matches, p.id, db.set.form), heads = headToHead(db.matches, p.id), mpv = marksPerVisit(db.matches, p.id);
-  const inPlay = db.set.form ? Math.min(db.set.form, all.matches) : all.matches;
+  const reaches = REACH.filter(n => rows.length >= n * 1.5), reach = reaches.includes(v.reach) ? v.reach : 0;
   const stat = (name, get) => `<tr><th scope="row">${name}</th><td>${get(now)}</td><td>${get(all)}</td></tr>`;
   const doubles = Object.entries(all.doubles).filter(([, [, of]]) => of >= 5).sort((a, b) => b[1][0] / b[1][1] - a[1][0] / a[1][1] || b[1][1] - a[1][1]).slice(0, 8);
   const drills = DRILLS.map(d => [d, drillsBy(d.id, p.id)]).filter(([, l]) => l.length);
   return `<header class="bar">${backButton()}<span></span><button class="bare" data-do="editplayer ${p.id}" aria-label="Edit ${esc(p.name)}">${icon('edit')}</button></header>
   <header class="head black prof"><h1>${esc(p.name)}</h1>
-    ${now.darts ? `<strong>${fix1(average(now))}</strong><p>Three-dart average over ${db.set.form && all.matches > db.set.form ? `the last ${db.set.form} matches` : plural(inPlay, 'match', 'matches')}</p>` : `<p>No matches yet. Play a leg of 501 and the stats turn up here. Until then the computer goes on your guess of ${p.guess}.</p>`}</header>
-  ${now.darts ? `<section><div class="opt"><span>Average over</span>${pick('form', SPANS, db.set.form, 'How many matches to average over')}</div>
-    ${rows.length > 1 ? `<figure class="chart"><figcaption><b>Average, match by match${all.matches > 60 ? ', last 60' : ''}</b><span class="legend"><span><i class="dot"></i>Each match</span><span><i class="line"></i>${db.set.form ? `Last ${db.set.form}` : 'Running average'}</span></span></figcaption><svg id="avgchart" role="img" aria-label="Three-dart average for each match. The matches are listed further down."></svg><div id="tip" hidden></div></figure>` : ''}</section>
+    ${now.darts ? `<strong>${fix1(average(now))}</strong><p>Three-dart average over ${db.set.form && rows.length > db.set.form ? `the last ${db.set.form} matches` : plural(rows.length, 'match', 'matches')}</p>
+    ${rows.length > SPANS[0][0] ? pick('form', SPANS, db.set.form, 'How many matches to average over') : ''}` : `<p>No matches yet. Play a leg of 501 and the stats turn up here. Until then the computer goes on your guess of ${p.guess}.</p>`}</header>
+  ${now.darts ? `<section><h2>Average over time</h2>${graph(p.id, rows, reach)}
+    ${reaches.length ? `<div class="opt"><span>Show</span>${pick('reach', [...reaches.map(n => [n, `Last ${n}`]), [0, `All ${rows.length}`]], reach, 'How many matches the graph shows')}</div>` : ''}</section>
   <section><table class="stats"><thead><tr><th></th><th scope="col">${db.set.form ? `Last ${db.set.form}` : 'All'}</th><th scope="col">All time</th></tr></thead><tbody>
     ${stat('Three-dart average', t => fix1(average(t)))}${stat('First nine average', t => t.darts9 ? fix1(average9(t)) : '–')}
     ${stat('Checkouts', t => t.tries ? `${percent(checkout(t))}<small>${t.outs} of ${t.tries}</small>` : '–')}${stat('Highest checkout', t => t.highOut || '–')}${stat('100+ checkouts', t => t.tonOuts)}
@@ -55,38 +56,77 @@ function bandBars(t) {
   return `<ol class="bars">${BANDS.map(([, name], i) => `<li><span>${name}</span><div><i style="width:${t.bands[i] / most * 100}%"></i></div><b>${t.bands[i]}</b></li>`).join('')}</ol>`;
 }
 
-/* ---------- the average chart ---------- */
+/* ---------- the average over time ---------- */
 
-VIEWS.profile.after = v => {
-  const svg = $('#avgchart');
-  if (!svg) return;
-  const rows = averagesOver(db.matches, v.id, db.set.form);
-  const draw = () => drawAverages(svg, rows);
-  draw(); v.watch?.disconnect(); v.watch = new ResizeObserver(draw); v.watch.observe(svg);
-};
-VIEWS.profile.leave = v => v.watch?.disconnect();
-function drawAverages(svg, rows) {
-  const W = svg.clientWidth, H = 190, L = 34, R = 40, T = 12, B = 26, all = rows.flatMap(r => [r.average, r.form]);
-  const step = Math.max(...all) - Math.min(...all) > 40 ? 20 : 10, low = Math.floor((Math.min(...all) - 2) / step) * step, high = Math.ceil((Math.max(...all) + 2) / step) * step;
-  const x = i => L + (W - L - R) * (rows.length === 1 ? .5 : i / (rows.length - 1)), y = a => T + (H - T - B) * (1 - (a - low) / (high - low));
-  const ticks = []; for (let a = low; a <= high; a += step) ticks.push(a);
-  const last = rows.at(-1), day = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  svg.innerHTML = `${ticks.map(a => `<line class="gridline" x1="${L}" x2="${W - R}" y1="${y(a)}" y2="${y(a)}"/><text x="${L - 8}" y="${y(a) + 4}" text-anchor="end">${a}</text>`).join('')}
-    <text x="${L}" y="${H - 6}">${day(rows[0].at)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${day(last.at) === day(rows[0].at) ? '' : day(last.at)}</text>
-    <line class="cross" y1="${T}" y2="${H - B}" hidden/>
-    ${rows.map((r, i) => `<circle class="each" cx="${x(i)}" cy="${y(r.average)}" r="4"/>`).join('')}
-    <path class="form" d="${rows.map((r, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(r.form).toFixed(1)}`).join('')}"/><circle class="tipdot" cx="${x(rows.length - 1)}" cy="${y(last.form)}" r="5"/>
-    <text class="end" x="${x(rows.length - 1) + 9}" y="${y(last.form) + 4}">${fix1(last.form)}</text>`;
-  const tip = $('#tip'), cross = $('.cross', svg);
+const REACH = [30, 100];   // once there's a long history, the graph can show just this many of the latest
+
+// A dot for each match, a line for the average over the last few, and what it all comes to in words. "reach" is how many of
+// the latest matches to show, or nothing for the lot. drawGraphs() fills it in once it's on the screen.
+function graph(id, rows, reach = 0) {
+  if (rows.length < 2) return '<p>One more match and the graph starts here.</p>';
+  const shown = rows.slice(-reach), few = db.set.form, { by, first, from } = trend(shown, few), best = Math.max(...shown.map(r => r.average));
+  const same = Math.abs(by) < 1, since = shown[0].of > 1 ? `over the last ${shown.length} matches` : `${same ? 'as' : 'since'} the first ${first === 1 ? 'match' : `${first} matches`}`;
+  return `<p>${same ? 'Much the same' : `<b>${by > 0 ? 'Up' : 'Down'} ${fix1(Math.abs(by))}</b>`} ${since}.</p>
+    <figure class="chart" data-id="${id}" data-reach="${reach}"><figcaption class="legend"><span><i class="dot"></i>Each match</span><span><i class="line"></i>${few && rows.length > few ? `Average of the last ${few}` : 'Average so far'}</span></figcaption>
+    <div class="plot"><svg role="img" aria-label="Three-dart average over ${shown.length} matches. ${fix1(shown[from].form)} at the start, ${fix1(shown.at(-1).form)} now. The best match was ${fix1(best)}."></svg><div class="tip"></div></div></figure>`;
+}
+function drawGraphs(from) {
+  for (const box of from.querySelectorAll('.chart')) {
+    const plot = $('.plot', box), rows = averagesOver(db.matches, box.dataset.id, db.set.form).slice(-box.dataset.reach);
+    const watch = new ResizeObserver(() => plot.isConnected ? drawGraph(plot, rows) : watch.disconnect());
+    drawGraph(plot, rows); watch.observe(plot);
+  }
+}
+VIEWS.profile.after = () => drawGraphs($('#view'));
+
+const day = at => new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...new Date(at).getFullYear() !== new Date().getFullYear() && { year: 'numeric' } });
+function drawGraph(plot, rows) {
+  const svg = $('svg', plot), tip = $('.tip', plot), W = svg.clientWidth, H = svg.clientHeight, n = rows.length, frame = `0 0 ${W} ${H}`;
+  if (!W || svg.getAttribute('viewBox') === frame) return;   // it's off the screen, or already drawn at this size
+  // As tight as it can be, or an average that's crept up looks flat. But not so tight that a wobble looks like a leap.
+  const all = rows.flatMap(r => [r.average, r.form]);
+  let low = Math.min(...all), high = Math.max(...all);
+  if (high - low < 20) { low = Math.min(160, Math.max(0, (low + high) / 2 - 10)); high = low + 20; }
+  const L = high < 100 ? 28 : 36, R = rows[n - 1].form < 99.95 ? 42 : 50, T = 8, B = 28;   // room for the writing at each edge
+  const step = high - low > 60 ? 20 : high - low > 25 ? 10 : 5, gap = (W - L - R) / (n - 1), x = i => L + gap * i, y = a => T + (H - T - B) * (high - a) / (high - low);
+  const lines = []; for (let a = Math.ceil(low / step) * step; a <= high; a += step) lines.push(a);
+  // The first date, the latest, and each new month in between where there's room for it. Or each new year, once months would repeat.
+  const first = day(rows[0].at), last = day(rows[n - 1].at), dates = [], wide = text => text.length * 7;
+  const years = rows[n - 1].at - rows[0].at > 5e10, period = i => { const d = new Date(rows[i].at); return years ? d.getFullYear() : d.getMonth(); };
+  let free = L + wide(first) + 10;
+  for (let i = 1; i < n; i++) if (period(i) !== period(i - 1)) {
+    const name = new Date(rows[i].at).toLocaleDateString('en-GB', years ? { year: 'numeric' } : { month: 'short' }), half = wide(name) / 2;
+    if (x(i) - half >= free && x(i) + half <= W - R - (last === first ? 0 : wide(last)) - 10) { dates.push([x(i), name]); free = x(i) + half + 10; }
+  }
+  const line = rows.slice(trend(rows, db.set.form).from), at = (r, i) => `${x(i).toFixed(1)} ${y(r).toFixed(1)}`;
+  svg.setAttribute('viewBox', frame);
+  svg.innerHTML = `${lines.map(a => `<line class="gridline" x1="${L}" x2="${W - R}" y1="${y(a)}" y2="${y(a)}"/><text x="${L - 8}" y="${y(a) + 4.5}" text-anchor="end">${a}</text>`).join('')}
+    <text x="${L}" y="${H - 6}">${first}</text>${dates.map(([at, name]) => `<text x="${at}" y="${H - 6}" text-anchor="middle">${name}</text>`).join('')}${last === first ? '' : `<text x="${W - R}" y="${H - 6}" text-anchor="end">${last}</text>`}
+    <line class="cross" y1="0" y2="${H - B}"/>
+    <path class="each" stroke-width="${Math.max(2.4, Math.min(6, gap * .8)).toFixed(1)}" d="${rows.map((r, i) => `M${at(r.average, i)}h.01`).join('')}"/>
+    <path class="form" d="${line.map((r, i) => `${i ? 'L' : 'M'}${at(r.form, n - line.length + i)}`).join('')}"/><circle class="tipdot" cx="${x(n - 1)}" cy="${y(rows[n - 1].form)}" r="5"/>
+    <text class="end" x="${x(n - 1) + 10}" y="${y(rows[n - 1].form) + 5}">${fix1(rows[n - 1].form)}</text><circle class="here" r="5.500"/>`;
+  // Touch or slide along it to see any match. The box sits above the graph, so it never covers what it's about.
   const show = e => {
-    const box = svg.getBoundingClientRect(), i = Math.min(rows.length - 1, Math.max(0, Math.round((e.clientX - box.left - L) / Math.max(1, W - L - R) * (rows.length - 1)))), r = rows[i];
-    cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.removeAttribute('hidden');
-    tip.hidden = false; tip.innerHTML = `<b>${fix1(r.average)}</b> in this match<br><b>${fix1(r.form)}</b> running average<br><small>${when(r.at)}</small>`;
-    tip.style.left = `${Math.min(W - 150, Math.max(0, x(i) - 75))}px`;
+    const box = svg.getBoundingClientRect(), i = Math.min(n - 1, Math.max(0, Math.round((e.clientX - box.left - L) / gap))), r = rows[i], cross = $('.cross', svg), here = $('.here', svg);
+    cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); here.setAttribute('cx', x(i)); here.setAttribute('cy', y(r.average));
+    tip.innerHTML = `<b>${fix1(r.average)}</b> in this match<br><b>${fix1(r.form)}</b> average after it<br><small>${when(r.at)}</small>`;
+    plot.classList.add('on');
+    tip.style.left = `${Math.min(W - tip.offsetWidth, Math.max(0, x(i) - tip.offsetWidth / 2))}px`;
   };
-  const hide = () => { tip.hidden = true; cross.setAttribute('hidden', ''); };
-  svg.onpointerdown = svg.onpointermove = show; svg.onpointerleave = hide;
+  svg.onpointerdown = svg.onpointermove = show;
+  svg.onpointercancel = () => plot.classList.remove('on');   // it turned out to be a scroll
+  svg.onpointerleave = e => { if (e.pointerType === 'mouse') plot.classList.remove('on'); };   // a finger lifts off to read it, so that one stays
+}
+document.addEventListener('pointerdown', e => { for (const plot of document.querySelectorAll('.plot.on')) if (!plot.contains(e.target)) plot.classList.remove('on'); });
+
+// The line on its own, for the list of players
+function spark(rows) {
+  if (rows.length < 2) return '';
+  rows = rows.slice(trend(rows, db.set.form).from);
+  const W = 60, H = 26, edge = 4, all = rows.map(r => r.form), mid = (Math.min(...all) + Math.max(...all)) / 2, span = Math.max(10, Math.max(...all) - Math.min(...all));
+  const x = i => edge + (W - edge * 2) * i / (rows.length - 1), y = a => H / 2 - (a - mid) / span * (H - edge * 2);
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path class="form" d="${rows.map((r, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(r.form).toFixed(1)}`).join('')}"/><circle class="tipdot" cx="${x(rows.length - 1)}" cy="${y(all.at(-1)).toFixed(1)}" r="3.500"/></svg>`;
 }
 
 /* ---------- buttons ---------- */
@@ -107,6 +147,13 @@ const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth(
 const PROFILE_DO = {
   profile(id) { goTo('profile', { id }); },
   form(n) { db.set.form = +n; save('core'); const top = $('#view').scrollTop; render(); $('#view').scrollTop = top; },
+  reach(n) { view.reach = +n; const top = $('#view').scrollTop; render(); $('#view').scrollTop = top; },
+  // From the end of a match. It's a sheet and not another screen, because leaving that one ends a match with another phone.
+  averages() {
+    const people = view.match.who.filter(w => playerOf(w.id));
+    openSheet(`${sheetTop('Average over time')}${people.map(w => `${people.length > 1 ? `<h3>${esc(playerOf(w.id).name)}</h3>` : ''}${graph(w.id, averagesOver(db.matches, w.id, db.set.form))}`).join('')}`);
+    drawGraphs(sheet());
+  },
   allmatches() { view.all = true; const top = $('#view').scrollTop; render(); $('#view').scrollTop = top; },
   showmatch(id) { goTo('result', { match: db.matches.find(m => m.id === id) }); },
   newplayer() {

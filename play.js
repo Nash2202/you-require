@@ -390,7 +390,7 @@ VIEWS.result = ({ match, fresh, away }) => {
   const gone = match.stopped || !online.mine(), next = online.mine()?.next;
   const line = n > 1 && by ? match.who.map((w, p) => `<span class="${sideColour(p)}"><i class="tag"></i>${esc(w.name)} <strong>${by[p]}</strong></span>`).join('') : '';
   return `<header class="bar">${fresh ? '<span></span>' : backButton()}<span>${describe(match)}</span>${fresh ? '<span></span>' : `<button class="bare" data-do="binmatch ${match.id}" aria-label="Delete this match">${icon('bin')}</button>`}</header>
-    <section class="end"><h1>${title}</h1><div class="final">${line}</div>${fresh && mine ? newBests(match, mine.id) : `<p class="soft">${when(match.at)}</p>`}${fresh && away && (gone || next) ? `<p class="soft" role="status">${esc(away)}${match.stopped ? ' ended it' : gone ? ' has left' : ' is ready to play again'}</p>` : ''}</section>
+    <section class="end"><h1>${title}</h1><div class="final">${line}</div>${fresh && mine ? newBests(match, mine.id) + graphButton(match) : `<p class="soft">${when(match.at)}</p>`}${fresh && away && (gone || next) ? `<p class="soft" role="status">${esc(away)}${match.stopped ? ' ended it' : gone ? ' has left' : ' is ready to play again'}</p>` : ''}</section>
     ${match.game === 'x01' ? resultTable(match) : match.game === 'cricket' ? cricketTable(match, s) : ''}
     ${match.game === 'x01' && s.legs.filter(l => l.won !== null).length > 1 ? legList(match, s) : ''}
     ${fresh ? `<div class="dock pair">${db.live.session ? '<button class="btn main" data-do="session">Back to your session</button>' : `<button class="btn" data-do="tab play">Done</button>${away && gone ? '' : '<button class="btn main" data-do="rematch">Play again</button>'}`}</div>` : ''}`;
@@ -421,6 +421,12 @@ function newBests(match, id) {
     if (t.max && !old.max) lines.push('Your first 180. Screenshot this.');
   }
   return lines.length ? `<p>${lines.join(' ')}</p>` : '';
+}
+
+// Straight after a match is when you want to know what it's done to your average
+function graphButton(match) {
+  const ready = match.game === 'x01' ? match.who.filter(w => playerOf(w.id) && averagesOver(db.matches, w.id).length > 1).length : 0;
+  return ready ? `<button class="text" data-do="averages">${ready > 1 ? 'Averages' : 'Your average'} over time</button>` : '';
 }
 
 /* ---------- buttons ---------- */
@@ -527,7 +533,7 @@ const PLAY_DO = {
 
 const endText = () => `${online.forMatch(db.live.match) ? `It ends on ${esc(online.them())}’s phone too. ` : ''}It won’t count as a win or a loss. The darts you’ve thrown still count towards your average.`;
 
-function begin(match, instead) { if (online.mine() && !online.forMatch(match)) online.leave(); db.live.match = match; typed = ''; times = 'S'; asking = null; bot = null; db.live.view = 'match'; db.live.seen = Date.now(); save('live'); if (instead) swap('match'); else goTo('match'); go(); }
+function begin(match, instead) { closeSheet(); if (online.mine() && !online.forMatch(match)) online.leave(); db.live.match = match; typed = ''; times = 'S'; asking = null; bot = null; db.live.view = 'match'; db.live.seen = Date.now(); save('live'); if (instead) swap('match'); else goTo('match'); go(); }
 function go() { const match = db.live.match, s = play(match); db.live.view = 'match'; if (!match.log.length) call([{ words: match.who.length > 1 ? `${match.who[s.turn].name} to throw first. Game on` : 'Game on' }]); if (isBot(match, s.turn)) botTurn(); }
 // Ends a match early. What's been thrown is kept if there's enough of it to mean anything.
 function stopLive() {

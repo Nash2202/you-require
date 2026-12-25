@@ -41,6 +41,30 @@ test('averages look back over the number of matches asked for, weighted by darts
   assert.equal(st.average(st.figures(list, 'a', 'x01', 1)), 100); assert.equal(st.average(st.figures(list, 'a', 'x01', 2)).toFixed(1), '86.7'); assert.equal(st.average(st.figures(list, 'a', 'x01')), 70);
   const rows = st.averagesOver(list, 'a', 2); assert.deepEqual(rows.map(r => Math.round(r.form)), [20, 40, 87]);
 });
+test('the graph ends on the average at the top of the page, and every point is the average at the time', () => {
+  const list = [...Array(34)].map((_, i) => ({ ...sim(30 + i, 1), id: `m${i}`, at: i }));
+  for (const last of [5, 10, 20, 0]) {
+    const rows = st.averagesOver(list, 'a', last); assert.equal(rows.length, 34);
+    rows.forEach((r, i) => {
+      const then = list.slice(0, i + 1);
+      assert.ok(Math.abs(r.form - st.average(st.figures(then, 'a', 'x01', last || undefined))) < 1e-9); assert.equal(r.of, last ? Math.min(last, i + 1) : i + 1); assert.equal(r.average, st.average(st.tally(list[i], 'a')));
+    });
+  }
+});
+test('a match that was over before you’d thrown a dart isn’t one of your last few', () => {
+  const list = [match([T(60), T(0)], {}, { stopped: true, id: 'one', at: 1 }), match([T(100), T(0)], {}, { stopped: true, id: 'two', at: 2 }), match([], {}, { stopped: true, id: 'none', at: 3 })];
+  assert.equal(st.averagesOver(list, 'a', 2).length, 2); assert.equal(st.average(st.figures(list, 'a', 'x01', 2)), 80); assert.equal(st.averagesOver(list, 'a', 2).at(-1).form, 80);
+});
+test('says how far an average has moved', () => {
+  // Matches of one visit each, so the averages are easy to follow
+  const rows = (scores, last) => st.averagesOver(scores.map((n, i) => match([T(n), T(0)], {}, { stopped: true, id: `m${i}`, at: i })), 'a', last);
+  assert.deepEqual(st.trend(rows([40, 60], 10), 10), { by: 10, first: 1, from: 0 });                                    // one match to go on, then the average of both
+  assert.deepEqual(st.trend(rows([20, 40, 60, 60], 2), 2), { by: 30, first: 2, from: 0 });                              // the first two together, against the last two
+  assert.deepEqual(st.trend(rows([100, 20, 40, 40, 60, 60, 60, 60], 2), 2), { by: 0, first: 2, from: 1 });               // a long history leaves the first match out of the line
+  assert.deepEqual(st.trend(rows([100, 20, 40, 40, 60, 60, 60, 60], 2).slice(-3), 2), { by: 0, first: 1, from: 0 });     // looking at just the end of it
+  assert.equal(st.trend(rows([80, 60, 60, 40], 2).slice(-2), 2).by, -10);
+  assert.equal(st.trend(rows([...Array(10).fill(30), ...Array(10).fill(50)], 0), 0).by, 10);                            // counting every match
+});
 test('stopped matches count towards the average but not wins', () => {
   const t = st.tally(match([T(60)], {}, { stopped: true }), 'a'); assert.equal(t.wins + t.losses, 0); assert.equal(t.points, 60);
 });
