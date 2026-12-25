@@ -137,6 +137,22 @@ const agree = (a, b, what) => { assert.equal(a.log(), b.log(), what); assert.dee
 
 /* ---------- the tests ---------- */
 
+test('picking who you’re playing', () => {
+  const p = world().phone('Liam'), line = () => p.see('setup().line.map(slot => slot.bot ? "computer" : slot.away ? "away" : playerOf(slot.id).name)');
+  assert.deepEqual(line(), ['Liam', 'computer']);
+  p.tap('versus here'); assert.deepEqual(line(), ['Liam', 'computer'], 'with nobody else on this phone, it asks for a name first');
+  p.found['#seatname'].value = 'Dan'; p.tap('seatnew them'); assert.deepEqual(line(), ['Liam', 'Dan'], 'and they take the computer’s place');
+  p.tap('versus away'); assert.deepEqual(line(), ['Liam', 'away']);
+  assert.ok(['Get a code', 'Enter a code'].every(words => p.html().includes(words)) && !p.html().includes('Game on'));
+  p.tap('versus here'); assert.deepEqual(line(), ['Liam', 'Dan'], 'with one other person saved, it has to be them');
+  p.tap('versus bot'); p.tap('versus bot'); p.tap('seatbot 1 harder'); p.tap('versus away'); p.tap('versus bot');
+  assert.equal(p.see('setup().line[1].bot'), 'harder', 'it remembers how good you had the computer');
+  p.tap('slot 1'); p.tap(`seat 1 ${p.see('db.players[1].id')}`); assert.deepEqual(line(), ['Liam', 'Dan'], 'tapping the computer can swap it for a person');
+  p.do(`addPlayer('Al', 30)`); p.tap('versus bot'); p.tap('versus here'); assert.deepEqual(line(), ['Liam', 'computer'], 'with more than one, it asks which');
+  p.tap(`seat them ${p.see('db.players[2].id')}`); assert.deepEqual(line(), ['Liam', 'Al']);
+  p.tap('rotate'); p.tap('versus away'); assert.deepEqual(line(), ['Liam', 'away'], 'it’s always you that stays');
+});
+
 test('a whole match, another one, and nothing left behind', async () => {
   const w = world(), [liam, sam] = await w.pair();
   liam.score(100); await w.pass(500);

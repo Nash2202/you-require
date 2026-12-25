@@ -15,9 +15,15 @@ function setup() {
   };
   if (!line.length && me()) line.push({ id: me().id }, { bot: 'same', avg: 45 });
   if (me() && line.some(slot => slot.away) && !(line.length === 2 && line.some(slot => playerOf(slot.id)))) line.splice(0, 8, { id: me().id }, { away: true });   // on two phones it's one person each
+  if (LEVELS[kept.bot?.bot]) s.bot = kept.bot;   // the last computer player they had, for when they go back to it
   db.set.setup = s;
   return s;
 }
+// Who they're up against: the computer, someone sharing this phone, or someone on another one. Blank if they're on their own.
+const AWAY = 'Someone on another phone', GET = 'Get a code', ENTER = 'Enter a code';   // the directions for joining use these too
+const VERSUS = [['bot', 'screen', 'The computer'], ['here', 't-players', 'Someone on this phone'], ['away', 'mobile', AWAY]];
+const versusNow = ({ line }) => line.some(slot => slot.away) ? 'away' : line.filter(slot => playerOf(slot.id)).length > 1 ? 'here' : line.some(slot => slot.bot) ? 'bot' : '';
+const ownSeat = ({ line }) => line.find(slot => slot.id === me().id) ?? line.find(slot => playerOf(slot.id)) ?? { id: me().id };
 const firstPerson = line => line.map(slot => playerOf(slot.id)).find(Boolean);
 function botAverage(slot, line) {
   const person = firstPerson(line), base = slot.bot === 'set' || !person ? slot.avg ?? 45 : formNow(person);
@@ -37,18 +43,20 @@ function describe(match) {
 VIEWS.play = () => {
   const live = db.live.match, art = `<div class="art" aria-hidden="true">${boardSvg()}${heroDarts()}</div>`;
   if (!db.players.length) return `<header class="hero">${art}<h1>You<br>Require</h1></header>${firstRun()}`;
-  const s = setup(), many = s.line.length, away = s.line.some(slot => slot.away), on = online.forMatch(live);
+  const s = setup(), many = s.line.length, kind = versusNow(s), away = kind === 'away', on = online.forMatch(live);
   return `<header class="hero">${art}<h1>You<br>Require</h1></header>
   ${newVersion ? '<section class="strip"><div><b>There’s a new version</b><small>It takes a second</small></div><button class="btn main" data-do="update">Update</button></section>' : ''}
   ${live ? `<section class="strip"><div><b>${esc(scoreLine(live))}</b><small>${describe(live)}${on ? `, with ${esc(online.them())} on the other phone` : ''}</small></div><button class="btn" data-do="binlive">End it</button><button class="btn main" data-do="resume">Carry on</button></section>` : ''}
   <section>
-    <div class="top"><h2>Who’s playing</h2>${many > 1 ? `<button class="text" data-do="rotate">${many === 2 ? 'Swap who starts' : 'Change who starts'}</button>` : ''}</div>
-    ${s.line.map((slot, i) => {
-      const p = playerOf(slot.id), avg = p ? formNow(p) : slot.away ? 0 : botAverage(slot, s.line);
-      return `<div class="who ${sideColour(i)}"><button class="row" data-do="slot ${i}"><i class="tag"></i><span><b>${esc(p ? p.name : slot.away ? 'Someone on their own phone' : botName(slot))}</b><small>${slot.away ? 'They join with a code' : p ? played(db.matches, p.id, 'x01').length ? `Averages ${fix1(avg)}` : `About ${p.guess}, going by your guess` : `Computer, averages ${avg}, ${LEVELS[slot.bot][2]}`}</small></span>${i === 0 && many > 1 ? '<em>Throws first</em>' : ''}</button>${many > 1 ? `<button class="bare" data-do="unslot ${i}" aria-label="Take ${esc(p ? p.name : botName(slot))} out">${icon('cross')}</button>` : ''}</div>`;
-    }).join('')}
-    ${many < 8 && !away ? `<button class="row add" data-do="slot ${many}">${icon('plus')}<span>${many === 1 ? 'Add someone, or the computer. Or play on your own' : 'Add a player'}</span></button>` : ''}
-    ${online.ready ? `<button class="row add" data-do="joinsheet">${icon('mobile')}<span>Join a match on another phone</span></button>` : ''}
+    <h2>Who are you playing?</h2>
+    <div class="tiles versus">${VERSUS.filter(([k]) => k !== 'away' || online.ready).map(([k, art, name]) => `<button data-do="versus ${k}" aria-pressed="${k === kind}">${icon(art)}${name}</button>`).join('')}</div>
+    ${away ? `<ol class="how"><li>One of you picks the game and taps <b>${GET}</b>.</li><li>On the other phone, open this same screen, tap <b>${ENTER}</b> and type it in.</li></ol>` : ''}
+    <div class="lineup">${s.line.map((slot, i) => {
+      const p = playerOf(slot.id), avg = p ? formNow(p) : slot.away ? 0 : botAverage(slot, s.line), name = esc(p ? p.name : slot.away ? AWAY : botName(slot));
+      const row = `<i class="tag"></i><span><b>${name}</b><small>${slot.away ? 'You both see the match and keep the stats' : p ? played(db.matches, p.id, 'x01').length ? `Averages ${fix1(avg)}` : `About ${p.guess}, going by your guess` : `Computer, averages ${avg}, ${LEVELS[slot.bot][2]}`}</small></span>${i === 0 && many > 1 ? '<em>Throws first</em>' : ''}`;
+      return `<div class="who ${sideColour(i)}">${slot.away ? `<div class="row">${row}</div>` : `<button class="row" data-do="slot ${i}">${row}${icon('on')}</button>`}${many > 2 || many === 2 && !away && slot.id !== me().id ? `<button class="bare" data-do="unslot ${i}" aria-label="Take ${name} out">${icon('cross')}</button>` : ''}</div>`;
+    }).join('')}</div>
+    <div class="acts">${many < 8 && !away ? `<button class="btn" data-do="slot ${many}">${icon('plus')}Add a player</button>` : ''}${many > 1 ? `<button class="text" data-do="rotate">${many === 2 ? 'Swap who starts' : 'Change who starts'}</button>` : '<span class="soft">Or play on your own</span>'}</div>
   </section>
   <section>
     <h2>Game</h2>
@@ -56,7 +64,7 @@ VIEWS.play = () => {
     ${GAMES[s.game].about ? `<p class="soft">${GAMES[s.game].about}</p>` : ''}
     ${options(s)}
   </section>
-  <div class="dock"><button class="btn main wide" data-do="gameon">Game on</button></div>`;
+  ${away ? `<div class="dock pair"><button class="btn wide" data-do="joinsheet">${ENTER}</button><button class="btn main wide" data-do="gameon">${GET}</button></div>` : '<div class="dock"><button class="btn main wide" data-do="gameon">Game on</button></div>'}`;
 };
 function firstRun() {
   return `<section class="first"><h2>Who’s throwing?</h2>
@@ -382,7 +390,7 @@ VIEWS.result = ({ match, fresh, away }) => {
   const gone = match.stopped || !online.mine(), next = online.mine()?.next;
   const line = n > 1 && by ? match.who.map((w, p) => `<span class="${sideColour(p)}"><i class="tag"></i>${esc(w.name)} <strong>${by[p]}</strong></span>`).join('') : '';
   return `<header class="bar">${fresh ? '<span></span>' : backButton()}<span>${describe(match)}</span>${fresh ? '<span></span>' : `<button class="bare" data-do="binmatch ${match.id}" aria-label="Delete this match">${icon('bin')}</button>`}</header>
-    <section class="end"><h1>${title}</h1><div class="final">${line}</div>${fresh && mine ? newBests(match, mine.id) : `<p class="soft">${when(match.at)}</p>`}${fresh && away && !match.stopped && (gone || next) ? `<p class="soft" role="status">${esc(away)}${gone ? ' has left' : ' is ready to play again'}</p>` : ''}</section>
+    <section class="end"><h1>${title}</h1><div class="final">${line}</div>${fresh && mine ? newBests(match, mine.id) : `<p class="soft">${when(match.at)}</p>`}${fresh && away && (gone || next) ? `<p class="soft" role="status">${esc(away)}${match.stopped ? ' ended it' : gone ? ' has left' : ' is ready to play again'}</p>` : ''}</section>
     ${match.game === 'x01' ? resultTable(match) : match.game === 'cricket' ? cricketTable(match, s) : ''}
     ${match.game === 'x01' && s.legs.filter(l => l.won !== null).length > 1 ? legList(match, s) : ''}
     ${fresh ? `<div class="dock pair">${db.live.session ? '<button class="btn main" data-do="session">Back to your session</button>' : `<button class="btn" data-do="tab play">Done</button>${away && gone ? '' : '<button class="btn main" data-do="rematch">Play again</button>'}`}</div>` : ''}`;
@@ -418,6 +426,21 @@ function newBests(match, id) {
 /* ---------- buttons ---------- */
 
 const change = then => { then(setup()); save('core'); render(); };
+
+// Picking who's in a seat: which one it is, or "them" for whoever you're playing
+const sit = (s, i, slot) => { if (i !== 'them') { s.line[i] = slot; return; } s.bot = s.line.find(x => x.bot) ?? s.bot; s.line = [ownSeat(s), slot]; delete s.opt.x01.heads; };
+function choose(i) {
+  const s = setup(), slot = s.line[i], taken = i === 'them' ? [ownSeat(s).id] : s.line.map(x => x.id).filter(id => id !== slot?.id);
+  const people = db.players.filter(p => !taken.includes(p.id)), bots = i !== 'them' && !s.line.some(x => x.away);
+  openSheet(`${sheetTop(i === 'them' ? 'Who are you playing?' : slot ? 'Change player' : 'Add a player')}
+    ${bots ? '<h3>Someone on this phone</h3>' : ''}
+    <ul class="cards">${people.map(p => { const now = p.id === slot?.id; return `<li><button class="row" data-do="seat ${i} ${p.id}" aria-pressed="${now}">${icon('t-players')}<span><b>${esc(p.name)}</b><small>Averages ${fix1(formNow(p))}</small></span>${now || !slot ? icon(now ? 'tick' : 'plus') : ''}</button></li>`; }).join('')}</ul>
+    <div class="inline"><input id="seatname" maxlength="20" placeholder="Type a new name" aria-label="Type a new name" autocapitalize="words" autocomplete="off" enterkeyhint="done"><button class="btn" data-do="seatnew ${i}">Add</button></div>
+    ${bots ? `<h3>The computer</h3>
+    <div class="tiles levels">${Object.entries(LEVELS).filter(([k]) => k !== 'set').map(([k, [name]]) => `<button data-do="seatbot ${i} ${k}" aria-pressed="${slot?.bot === k}">${name}<small>About ${botAverage({ bot: k, avg: slot?.avg ?? 45 }, s.line.filter((_, j) => j !== +i || !slot?.id))}</small></button>`).join('')}</div>
+    <div class="opt tall"><label for="botavg">Or pick an average: <output id="botavgout">${slot?.avg ?? 45}</output></label><input id="botavg" type="range" min="15" max="110" value="${slot?.avg ?? 45}"><button class="btn" data-do="seatbot ${i} set">Use this average</button></div>` : ''}`);
+  if (!people.length && !bots) $('#seatname').focus();
+}
 const STEPS = { start: 100, legs: 1, sets: 1, lives: 1, rounds: 1 };
 
 const PLAY_DO = {
@@ -440,20 +463,20 @@ const PLAY_DO = {
   more() { view.more = true; render(); },
   rotate() { change(s => { s.line.push(s.line.shift()); delete s.opt.x01.heads; }); },
   unslot(i) { change(s => { s.line.splice(i, 1); delete s.opt.x01.heads; }); },
-  slot(i) {
-    const s = setup(), slot = s.line[i], used = s.line.map(x => x.id).filter(Boolean);
-    openSheet(`${sheetTop(slot ? 'Change player' : 'Add a player')}
-      ${slot?.bot ? '' : `<ul class="plain">${db.players.filter(p => !used.includes(p.id) || p.id === slot?.id).map(p => `<li><button class="row" data-do="seat ${i} ${p.id}"><span><b>${esc(p.name)}</b><small>Averages ${fix1(formNow(p))}</small></span>${p.id === slot?.id ? icon('tick') : ''}</button></li>`).join('')}</ul>`}
-      ${online.ready ? `<h3>On another phone</h3><ul class="plain"><li><button class="row" data-do="seataway"><span><b>Someone on their own phone</b><small>They join with a code. You both keep the stats</small></span>${slot?.away ? icon('tick') : ''}</button></li></ul>` : ''}
-      ${s.line.some((x, j) => x.away && j !== +i) ? '' : `<h3>The computer</h3>
-      <ul class="plain">${Object.entries(LEVELS).filter(([k]) => k !== 'set').map(([k, [name]]) => `<li><button class="row" data-do="seatbot ${i} ${k}"><span><b>${name}</b><small>Averages about ${botAverage({ bot: k, avg: slot?.avg ?? 45 }, s.line.filter((_, j) => j !== +i || !slot?.id))}</small></span>${slot?.bot === k ? icon('tick') : ''}</button></li>`).join('')}</ul>
-      <div class="opt tall"><label for="botavg">Or pick an average: <output id="botavgout">${slot?.avg ?? 45}</output></label><input id="botavg" type="range" min="15" max="110" value="${slot?.avg ?? 45}"><button class="btn" data-do="seatbot ${i} set">Use this average</button></div>`}
-      ${slot?.bot ? '' : `<h3>Someone new</h3><div class="inline"><input id="seatname" maxlength="20" placeholder="Name" aria-label="Name" autocapitalize="words" autocomplete="off" enterkeyhint="done"><button class="btn" data-do="seatnew ${i}">Add</button></div>`}`);
+  versus(kind) {
+    const now = setup(), own = ownSeat(now).id, others = db.players.filter(p => p.id !== own);
+    if (kind === versusNow(now)) { if (kind !== 'away') choose(now.line.findIndex(slot => kind === 'bot' ? slot.bot : slot.id && slot.id !== own)); return; }   // so it's a different one they're after
+    if (kind === 'here' && others.length !== 1) { choose('them'); return; }
+    change(s => {
+      s.bot = s.line.find(slot => slot.bot) ?? s.bot;
+      s.line = [ownSeat(s), kind === 'away' ? { away: true } : kind === 'here' ? { id: others[0].id } : s.bot ?? { bot: 'same', avg: 45 }];
+      delete s.opt.x01.heads;
+    });
   },
-  seataway() { closeSheet(); change(s => { s.line = [s.line.find(x => playerOf(x.id)) ?? { id: me().id }, { away: true }]; delete s.opt.x01.heads; }); },
-  seat(i, id) { closeSheet(); change(s => { s.line[i] = { id }; }); },
-  seatbot(i, level) { const avg = +$('#botavg').value; closeSheet(); change(s => { s.line[i] = { bot: level, avg }; }); },
-  seatnew(i) { const name = words($('#seatname').value, 20); if (!name) { $('#seatname').focus(); return; } const p = addPlayer(name, 40); closeSheet(); change(s => { s.line[i] = { id: p.id }; }); },
+  slot(i) { choose(i); },
+  seat(i, id) { closeSheet(); change(s => sit(s, i, { id })); },
+  seatbot(i, level) { const avg = +$('#botavg').value; closeSheet(); change(s => sit(s, i, { bot: level, avg })); },
+  seatnew(i) { const name = words($('#seatname').value, 20); if (!name) { $('#seatname').focus(); return; } const p = addPlayer(name, 40); closeSheet(); change(s => sit(s, i, { id: p.id })); },
 
   gameon() {
     if (db.live.match) { askFirst('Start a new match?', 'You’ve got one on the go. Starting another ends it. The darts you’ve thrown still count towards your average.', 'Start a new one', () => { stopLive(); PLAY_DO.gameon(); }); return; }

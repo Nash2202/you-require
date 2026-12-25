@@ -38,6 +38,7 @@ small { font-size: 14px; }
 em { font-style: normal; }
 a { color: inherit; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+[tabindex="-1"]:focus-visible { outline: 0; }
 [hidden] { display: none !important; }
 .hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .i { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -85,6 +86,7 @@ section > p + p, section > p + h2, .tree + h2, section > h2:not(:first-child) { 
 #tabs:not([hidden]) { z-index: 3; }
 #app:has(#tabs:not([hidden])) .dock { padding-bottom: 10px; }
 .pair.dock { margin-top: 0; }
+.pair.dock .wide { min-height: 56px; font: 400 27px/1 var(--big); letter-spacing: .02em; }
 
 .row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 58px; padding: 9px 0; border: 0; border-radius: 0; background: none; text-align: left; }
 .plain > li + li { border-top: 1px solid var(--line); }
@@ -96,6 +98,13 @@ section > p + p, section > p + h2, .tree + h2, section > h2:not(:first-child) { 
 .row strong small { display: inline; font: 400 14px/1 "Libre Franklin", sans-serif; }
 .row > .i:last-child { width: 18px; height: 18px; color: var(--soft); }
 .row.add { color: var(--soft); font-weight: 600; }
+.cards { display: grid; gap: 8px; }
+.cards + .inline { margin-top: 8px; }
+.cards:empty + .inline { margin-top: 0; }
+.cards .row { padding: 9px 14px; border-radius: 8px; background: var(--well); }
+.cards .row:active { background: var(--press); }
+.cards [aria-pressed=true] { background: var(--ink); color: var(--bg); }
+.cards [aria-pressed=true] small, .cards [aria-pressed=true] > .i:last-child { color: inherit; }
 .toggle + .toggle { border-top: 1px solid var(--line); }
 .toggle i { flex: none; width: 52px; height: 32px; border-radius: 16px; background: var(--press); position: relative; transition: background .15s; }
 .toggle i::after { content: ""; position: absolute; inset: 3px auto 3px 3px; width: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0005; transition: transform .15s; }
@@ -173,6 +182,17 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 600; }
 .tiles .num { font-size: 32px; }
 .tiles [aria-pressed=true] { background: var(--ink); color: var(--bg); }
 .tiles + .soft { margin-top: 10px; }
+.tiles small { display: block; margin-top: 4px; font: 400 14px/1.1 "Libre Franklin", system-ui, sans-serif; letter-spacing: 0; color: var(--soft); }
+.tiles [aria-pressed=true] small { color: inherit; }
+.versus { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.versus button { text-wrap: balance; display: grid; justify-items: center; align-content: start; gap: 5px; padding: 11px 4px 10px; font: 600 14px/1.2 "Libre Franklin", system-ui, sans-serif; letter-spacing: 0; }
+.versus .i { width: 26px; height: 26px; }
+.how { display: grid; gap: 5px; margin-top: 10px; padding-left: 20px; list-style: decimal; font-size: 15px; color: var(--soft); }
+.how b { color: var(--ink); }
+.lineup { margin-top: 8px; }
+.acts { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.acts .btn { padding: 8px 16px 8px 12px; }
+.acts .text { margin-left: auto; }
 .first > * + * { margin-top: 16px; }
 
 /* ---------- someone on another phone ---------- */
@@ -364,10 +384,10 @@ input.big:not([type=radio]) { height: 60px; font: 400 40px/1 var(--big); letter-
 
 /* ---------- sheets ---------- */
 
-dialog { width: min(100%, 520px); max-width: none; max-height: calc(100% - var(--top) - 30px); margin: auto auto 0; padding: 0 var(--side) calc(20px + var(--foot)); border: 0; border-radius: 16px 16px 0 0; background: var(--bg); color: var(--ink); overflow-y: auto; overscroll-behavior: contain; }
+dialog { width: min(100%, 520px); max-width: none; max-height: calc(100% - var(--top) - 30px); margin: auto auto 0; padding: 0 var(--side) calc(20px + var(--foot)); border: 0; border-radius: 16px 16px 0 0; box-shadow: 0 0 0 1px var(--rim); background: var(--bg); color: var(--ink); overflow-y: auto; overscroll-behavior: contain; }
 dialog::backdrop { background: #000a; }
 dialog header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; margin: 0 -10px 4px 0; padding-top: 10px; background: var(--bg); }
-dialog h3 { margin: 18px 0 8px; } dialog p + p { margin-top: 10px; } dialog .btn.wide, dialog .btn.danger { margin-top: 14px; }
+dialog h3 { margin: 22px 0 8px; font: 400 22px/1 var(--big); letter-spacing: .01em; } dialog p + p { margin-top: 10px; } dialog .btn.wide, dialog .btn.danger { margin-top: 14px; }
 dialog .pair .btn { margin-top: 0; } dialog fieldset { margin-top: 16px; }
 .inline { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 
