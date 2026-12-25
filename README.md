@@ -28,6 +28,7 @@ Score against friends, or against a computer that plays to your own average. Lea
 
 **Players**
 
+- A graph of your three-dart average over time, with a dot for every match. Touch one to see it
 - Three-dart average over your last 5, 10, 20 or all matches, first nine, checkout percentage, highest checkout, 180s, 140+, 100+, best leg, best doubles, head to head and more
 
 ## Put it on your phone

@@ -88,10 +88,13 @@ const average = t => per3(t.points, t.darts);
 const average9 = t => per3(t.points9, t.darts9);
 const checkout = t => t.tries ? t.outs / t.tries : 0;
 
-// Every match a player has been in, oldest first. With "last", only the most recent few.
+// Every match a player has been in, oldest first. With "last", only the most recent few. A game of 101 can be over before
+// somebody's thrown a dart, and those don't use up one of the few.
 function played(matches, id, game, last) {
-  const list = matches.filter(m => m.who.some(w => w.id === id) && (!game || m.game === game)).sort((a, b) => a.at - b.at);
-  return last ? list.slice(-last) : list;
+  const list = matches.filter(m => m.who.some(w => w.id === id) && (!game || m.game === game)).sort((a, b) => a.at - b.at), few = [];
+  if (!last) return list;
+  for (let i = list.length - 1; i >= 0 && few.length < last; i--) if (game !== 'x01' || tally(list[i], id).darts) few.unshift(list[i]);
+  return few;
 }
 const figures = (matches, id, game, last) => add(played(matches, id, game, last).map(m => tally(m, id)));
 
@@ -103,13 +106,21 @@ function formOf(matches, player, last = FORM) {
   return per3(t.points + (player.guess ?? 40) / 3 * missing, t.darts + missing);
 }
 
-// One dot per match for the chart, with the average of the matches up to and including it. Only the latest "most" are worked out
-function averagesOver(matches, id, last = FORM, most = 60) {
-  const list = played(matches, id, 'x01').filter(m => tally(m, id).darts), from = Math.max(0, list.length - most);
-  return list.slice(from).map((m, j) => {
-    const i = from + j, few = last ? list.slice(Math.max(0, i - last + 1), i + 1) : list.slice(0, i + 1);
-    return { match: m, at: m.at, average: average(tally(m, id)), form: average(add(few.map(x => tally(x, id)))) };
+// Every match for the graph: its own average, the average of the "last" few up to and including it, and how many that few was
+function averagesOver(matches, id, last = FORM) {
+  const sums = [[0, 0]];   // points and darts so far, so a long history is as quick as a short one
+  return played(matches, id, 'x01').filter(m => tally(m, id).darts).map((m, i) => {
+    const t = tally(m, id), from = last ? Math.max(0, i + 1 - last) : 0, points = sums[i][0] + t.points, darts = sums[i][1] + t.darts;
+    sums.push([points, darts]);
+    return { match: m, at: m.at, average: average(t), form: per3(points - sums[from][0], darts - sums[from][1]), of: i + 1 - from };
   });
+}
+// How far the average has moved from the left of the graph to the right. One match is a poor thing to judge by, so when the
+// graph goes right back to the start and there are enough of them, it's the first few together. "first" is how many that was.
+// "from" is where to start the line. An average of one or two matches jumps about, so a long history leaves those out.
+function trend(rows, last = FORM) {
+  const few = last || FORM, whole = rows[0].of === 1, first = whole && rows.length >= few * 2 ? few : 1;
+  return { by: rows.at(-1).form - rows[first - 1].form, first, from: whole && rows.length >= few * 4 ? few - 1 : 0 };
 }
 
 function headToHead(matches, id) {
@@ -130,4 +141,4 @@ function marksPerVisit(matches, id) {
   return darts ? marks / darts * 3 : 0;
 }
 
-if (typeof module === 'object') module.exports = { BANDS, FORM, tally, add, average, average9, checkout, played, figures, formOf, averagesOver, headToHead, marksPerVisit };
+if (typeof module === 'object') module.exports = { BANDS, FORM, tally, add, average, average9, checkout, played, figures, formOf, averagesOver, trend, headToHead, marksPerVisit };
