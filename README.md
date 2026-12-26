@@ -7,9 +7,11 @@ Score against friends, or against a computer that plays to your own average. Lea
 **Play**
 
 - 501, 301, 701 or any other start, with legs, sets, double in, master out and head starts
-- Cricket (normal, cut-throat or no points), Round the clock, Shanghai, Halve it and High score
+- Round the clock, Shanghai, Halve it and High score
 - One to eight players, any mix of people and computer players
-- Killer, for up to twenty. Type in whoever's there and they don't become players with stats. It keeps the names, so playing again is one tap
+- Cricket, the pub one. One player bats while everybody else bowls at the bull, and they all get an innings
+- Killer. Throw for a number, hit its double to become a killer, then take everybody else's lives
+- Cricket and Killer take up to twenty. Type in whoever's there and they don't become players with stats. The names are kept, so playing again is one tap
 - Someone on another phone, in the same room or miles away. You both keep the stats
 - Type the whole visit or enter each dart, and swap between the two whenever you like
 - Undo as far back as you want, and pick up where you left off if the phone closes the app
@@ -97,7 +99,8 @@ The same model marks the outs trainer, sets par on the drills and gives the "usu
 | `caller.js` | What the caller says, and getting phones to say it |
 | `online.js` | Keeping two phones in step |
 | `database.rules.json` | What the database lets a phone do. It has to be published in Firebase by hand |
-| `ui.js`, `play.js`, `killer.js`, `lobby.js`, `trainer.js`, `practice.js`, `profile.js`, `app.js` | The screens |
+| `crowd.js` | Who's playing Killer or Cricket, and what's different about setting each one up |
+| `ui.js`, `play.js`, `killer.js`, `cricket.js`, `lobby.js`, `trainer.js`, `practice.js`, `profile.js`, `app.js` | The screens |
 | `sw.js` | Offline support and updates |
 | `files.json` | The files kept for offline use |
 | `test/` | Checks on the rules, the sums, every checkout route, the computer's average, and evenings of darts between two pretend phones |

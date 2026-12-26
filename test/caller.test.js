@@ -50,8 +50,19 @@ test('the other games are called too', () => {
   assert.deepEqual(x('killer', { numbers: [5, 9], lives: 1 }, ['D5', 'D9']), ['Liam is a killer', 'Dad is out', 'Liam wins']);
 });
 
+test('cricket is called', () => {
+  const x = (log, opt = {}, who = [liam, dad]) => callsFor(match('innings', { wickets: 3, ...opt }, who, ...log)).map(c => c.words), tom = { guest: true, name: 'Tom' };
+  assert.deepEqual(x([got(60)]), ['sixty']); assert.deepEqual(x([got(60), ['S25', 'M', 'M']]), ['one wicket']); assert.deepEqual(x([got(60), ['M', 'M', 'M']]), ['No wickets']);
+  assert.deepEqual(x([got(60), ['D25', 'S25']]), ['three wickets', 'Liam is all out for sixty', 'Dad, you require sixty-one']);
+  assert.deepEqual(x([got(60), ['D25', 'S25'], got(41), ['M', 'M', 'M']]), ['No wickets', 'Dad, you require twenty']);
+  assert.deepEqual(x([got(60), ['D25', 'S25'], got(41), ['D25', 'S25']]), ['three wickets', 'Dad is all out for forty-one', 'Liam wins by nineteen runs']);
+  assert.deepEqual(x([got(60), ['D25', 'S25'], got(100)]), ['one hundred', 'Dad wins by three wickets']);
+  assert.deepEqual(x([got(60)], {}, [liam, dad, tom]), ['sixty', 'Dad to bowl']); assert.deepEqual(x([got(60), ['M', 'M', 'M'], ['S25', 'M', 'M']], {}, [liam, dad, tom]), ['one wicket', 'Liam to bat']);
+  assert.deepEqual(x([got(0), ['D25', 'D25']], {}, [liam, dad, tom]), ['three wickets', 'Liam is all out for nothing', 'Dad to bat']);
+});
+
 test('whole matches of every game are called from start to finish', () => {
-  const opts = { x01: { start: 501, legs: 2 }, cricket: {}, clock: {}, shanghai: {}, halve: {}, killer: { numbers: [3, 17, 11] }, high: { rounds: 7 } };
+  const opts = { x01: { start: 501, legs: 2 }, cricket: {}, innings: {}, clock: {}, shanghai: {}, halve: {}, killer: { numbers: [3, 17, 11] }, high: { rounds: 7 } };
   for (const [game, opt] of Object.entries(opts)) for (let i = 0; i < 25; i++) {
     const m = match(game, opt, [{ bot: 60, name: 'One' }, { bot: 60, name: 'Two' }, { bot: 70, name: 'Three' }]);
     let last = [];

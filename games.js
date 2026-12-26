@@ -13,7 +13,8 @@ if (typeof module === 'object') Object.assign(globalThis, require('./board.js'),
 
 const GAMES = {
   x01: { name: '501', about: '' },
-  cricket: { name: 'Cricket', about: 'Hit 20, 19, 18, 17, 16, 15 and the bull three times each to close them. Score points on any you’ve closed that somebody else hasn’t. Close the lot without being behind on points and you win.' },
+  innings: { name: 'Cricket', about: 'You bat once each while the other one bowls. The batter scores as many as they can. The bowler goes for the bull: one wicket for the outer, two for the bull. Most runs wins.' },
+  cricket: { name: 'American cricket', about: 'Hit 20, 19, 18, 17, 16, 15 and the bull three times each to close them. Score points on any you’ve closed that somebody else hasn’t. Close the lot without being behind on points and you win.' },
   clock: { name: 'Round the clock', about: 'Hit 1 to 20 in order, then the bull. First one there wins.' },
   shanghai: { name: 'Shanghai', about: 'Everyone throws at 1, then 2, then 3 and so on, scoring only that number. A single, double and treble of it in one visit is a Shanghai and wins on the spot.' },
   halve: { name: 'Halve it', about: 'Start on 40. Each round has its own target. Hit it and add what you score. Miss with all three and your score is cut in half, rounded up.' },
@@ -112,15 +113,16 @@ const possibleScore = got => got >= 0 && got <= 180 && ![179, 178, 176, 175, 173
 
 /* ---------- the other games: one dart at a time ---------- */
 
-// Deals the darts out in threes, calling hit() for each, until somebody wins
+// Deals the darts out in threes, calling hit() for each, until somebody wins. If hit() gives back true, that's the visit over early.
 function playDarts(match, s, hit, next = p => (p + 1) % match.who.length, visitOver = () => {}) {
   Object.assign(s, { over: false, winner: null, turn: 0, inHand: 3, visit: [], round: 0, thrown: match.who.map(() => 0), visits: [] });
   for (const entry of match.log) {
     if (s.over) break;
     const p = s.turn, darts = isTotal(entry) ? [entry] : entry;
+    let early = false;
     s.visit = [];
-    for (const dart of darts) { s.visit.push(dart); s.thrown[p] += isTotal(entry) ? 3 : 1; hit(p, dart, s); if (s.over) break; }
-    const done = s.over || isTotal(entry) || darts.length >= 3;
+    for (const dart of darts) { s.visit.push(dart); s.thrown[p] += isTotal(entry) ? 3 : 1; early = hit(p, dart, s) === true; if (s.over || early) break; }
+    const done = s.over || early || isTotal(entry) || darts.length >= 3;
     if (!done) { s.inHand = 3 - darts.length; return s; }
     visitOver(p, s.visit, s);
     s.visits.push({ p, darts: s.visit });
@@ -139,6 +141,38 @@ function leader(scores, low) {
   return who.length === 1 ? who[0] : null;
 }
 
+// Cricket the way it's played in pubs. Everybody bats in turn, while all the others bowl. The batter scores what they can. For a
+// bowler, the outer bull takes a wicket and the bull takes two. Once they've all gone the next one's in, and the most runs wins,
+// so whoever's last to bat only has to pass the best so far. Either everyone bowls between the batter's goes, or one of them does.
+function playInnings(match) {
+  const { wickets = 11, bowl = 'all' } = match.opt, n = match.who.length, each = () => match.who.map(() => 0);
+  const s = { wickets, batter: 0, bowler: 1, best: 0, runs: each(), lost: each(), taken: each(), faced: each() };   // "faced" is darts thrown while batting
+  let goes = 0;   // how many the bowlers have had at this batter
+  const bowling = () => (s.batter + 1 + goes % (n - 1)) % n;
+  s.end = () => { if (s.batter < n) return false; s.batter = n - 1; s.over = true; s.winner = leader(s.runs); return true; };
+  return playDarts(match, s, (p, dart) => {
+    const b = s.batter;
+    if (p === b) {
+      s.runs[b] += isTotal(dart) ? dart.got : worth(dart); s.faced[b] += isTotal(dart) ? 3 : 1;
+      if (b === n - 1 && s.runs[b] > s.best) { s.over = true; s.winner = b; }
+      return false;
+    }
+    const took = Math.min(s.wickets - s.lost[b], dart === 'D25' ? 2 : dart === 'S25' ? 1 : 0);
+    s.lost[b] += took; s.taken[p] += took;
+    return s.lost[b] === s.wickets;
+  }, p => {
+    if (s.lost[s.batter] === s.wickets) { s.best = Math.max(s.best, s.runs[s.batter]); s.batter++; goes = 0; s.bowler = bowling(); return s.batter % n; }
+    if (p === s.batter) return s.bowler;
+    goes++; s.bowler = bowling();
+    return bowl === 'all' && goes % (n - 1) ? s.bowler : s.batter;
+  });
+}
+// What the winner won by. The last to bat has wickets to spare, and anybody else has more runs.
+function winBy({ runs, lost, wickets, winner }) {
+  return winner === runs.length - 1 ? [wickets - lost[winner], 'wicket'] : [runs[winner] - Math.max(...runs.filter((_, p) => p !== winner)), 'run'];
+}
+
+// The American one, with 15 to 20 and the bull. It isn't on the Play screen any more, but matches of it that were saved still open.
 function playCricket(match) {
   const { style = 'standard', numbers = 'short' } = match.opt, list = CRICKET[numbers], n = match.who.length;
   const s = { list, marks: match.who.map(() => Object.fromEntries(list.map(x => [x, 0]))), points: Array(n).fill(0), hits: Array(n).fill(0) };
@@ -214,12 +248,6 @@ function playKiller(match) {
     if (s.gone.length >= n - 1) { s.over = true; s.winner = s.lives.findIndex(Boolean); }
   }, next);
 }
-// Who throws after this one, once everybody who's out is left out of it
-function killerNext(s) {
-  let p = s.turn;
-  do p = (p + 1) % s.lives.length; while (!s.lives[p]);
-  return p;
-}
 // The computer players get whatever's left, as soon as it's their go to choose
 function dealNumbers(match, all, random = Math.random) {
   const { numbers } = match.opt;
@@ -237,7 +265,7 @@ function playHigh(match) {
     (p, visit) => { s.best[p] = Math.max(s.best[p], sum(visit.map(d => isTotal(d) ? d.got : worth(d)))); });
 }
 
-const PLAY = { x01: playX01, cricket: playCricket, clock: playClock, shanghai: playShanghai, halve: playHalve, killer: playKiller, high: playHigh };
+const PLAY = { x01: playX01, innings: playInnings, cricket: playCricket, clock: playClock, shanghai: playShanghai, halve: playHalve, killer: playKiller, high: playHigh };
 const play = match => PLAY[match.game]({ ...match, log: match.log.map(visit => Array.isArray(visit) ? [...visit] : visit) });
 
 /* ---------- adding to a match, and taking back ---------- */
@@ -248,34 +276,33 @@ function addDart(match, dart) {
   if (over) return;
   if (visit.length) match.log.at(-1).push(dart); else match.log.push([dart]);
 }
-// Takes back the last thing a person entered, along with anything the computer has thrown since.
-// If only the computer has thrown there's nothing to take back, or you could keep making it try again.
+// In Killer, and for the bowlers in Cricket, you only tap what you hit. The misses go in together when it's passed on to the next
+// player, so they come out together too.
+const hitsOnly = (match, s) => match.game === 'killer' || match.game === 'innings' && s.turn !== s.batter;
+
+// Takes back the last thing a person entered, along with anything the computer has thrown since. If only the computer has thrown
+// there's nothing to take back, or you could keep making it try again. In Killer, before the first throw, it takes back the last
+// number somebody chose.
 function undo(match) {
-  if (match.game === 'killer') return undoKiller(match);
   const before = match.log.map(visit => Array.isArray(visit) ? [...visit] : visit);
   while (match.log.length) {
-    const last = match.log.at(-1), isBot = 'bot' in match.who[whoThrew(match)];
-    if (!isBot && !isTotal(last) && last.length > 1) last.pop(); else match.log.pop();
+    const last = match.log.at(-1), s = play({ ...match, log: match.log.slice(0, -1) }), isBot = 'bot' in match.who[s.turn];
+    if (isBot || isTotal(last)) match.log.pop();
+    else {
+      if (hitsOnly(match, s) && last.at(-1) === 'M') while (last.at(-1) === 'M') last.pop(); else last.pop();
+      if (!last.length) match.log.pop();
+    }
     if (!isBot) return true;
   }
+  const mine = match.game === 'killer' ? match.opt.numbers.findLastIndex((_, p) => !('bot' in match.who[p])) : -1;
+  if (mine >= 0) { match.opt.numbers.length = mine; return true; }
   match.log = before;
   return false;
 }
-// In Killer the misses all go in together, when it's passed on to the next player, so they come out together too.
-// Before the first throw, it takes back the last number somebody chose.
-function undoKiller(match) {
-  const { log, opt } = match, before = log.map(visit => [...visit]);
-  while (log.length) {
-    const last = log.at(-1), isBot = 'bot' in match.who[whoThrew(match)];
-    if (isBot) { log.pop(); continue; }
-    if (last.at(-1) !== 'M') last.pop(); else while (last.at(-1) === 'M') last.pop();
-    if (!last.length) log.pop();
-    return true;
-  }
-  const mine = opt.numbers.findLastIndex((_, p) => !('bot' in match.who[p]));
-  if (mine >= 0) { opt.numbers.length = mine; return true; }
-  log.push(...before);
-  return false;
+// Who throws after this one
+function nextUp(match, s) {
+  const log = s.visit.length ? match.log.slice(0, -1) : match.log;
+  return play({ ...match, log: [...log, [...s.visit, ...Array(s.inHand).fill('M')]] }).turn;
 }
 // Whose visit the last one in the list was
 function whoThrew(match) {
@@ -290,6 +317,7 @@ function botAim(match, s, random = Math.random) {
   switch (match.game) {
     case 'x01': return aimAtScore({ left: s.left[p], darts: s.inHand, started: s.started[p] || s.open && s.visit.length > 0, rule: match.opt.out, sigma, last: s.visit.at(-1) }, random);
     case 'high': return 'T20';
+    case 'innings': return p === s.batter ? 'T20' : 'D25';
     case 'clock': { const want = clockDart(s.at[p], s.part); return want === 'S25' ? 'D25' : want; }
     case 'shanghai': {
       const n = s.round + 1, had = s.visit.filter(d => bed(d) === n).map(d => d[0]);
@@ -323,4 +351,4 @@ function botDart(match, s, random = Math.random) {
   return throwDart(botAim(match, s, random), sigmaFor(match.who[s.turn].bot), random);
 }
 
-if (typeof module === 'object') module.exports = { GAMES, HALVE, CRICKET, atDouble, play, addTotal, addDart, undo, botAim, botDart, possibleTries, possibleDarts, possibleScore, killerNext, dealNumbers, clockDart, halveHit, isTotal, sum, leader };
+if (typeof module === 'object') module.exports = { GAMES, HALVE, CRICKET, atDouble, play, addTotal, addDart, undo, botAim, botDart, possibleTries, possibleDarts, possibleScore, hitsOnly, nextUp, winBy, dealNumbers, clockDart, halveHit, isTotal, sum, leader };

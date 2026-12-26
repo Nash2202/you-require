@@ -7,7 +7,7 @@ if (typeof module === 'object') Object.assign(globalThis, require('./board.js'),
 const KEY = 'you-require', OLD_KEY = 'the-darts-hub';   // it started out as The Darts Hub, so anything saved under that name still loads
 const FRESH = () => ({
   players: [], matches: [], drills: [], outs: {},
-  set: { me: '', caller: false, hints: true, ask: true, pad: 'total', form: 10, setup: null, quiz: { range: '61-100', hand: 3 }, killer: { lives: 7, who: null } },   // nobody's been picked for Killer yet
+  set: { me: '', caller: false, hints: true, ask: true, pad: 'total', form: 10, setup: null, quiz: { range: '61-100', hand: 3 }, crowd: { who: null, lives: 7, wickets: 11, bowl: 'all' } },   // nobody's been picked for Killer or Cricket yet
   live: {},   // what's being played right now: { match, drill, session }
 });
 let db = FRESH();
@@ -37,6 +37,7 @@ const OPTS = {
     in: oneOf(o.in, ['straight', 'double']), out: oneOf(o.out, ['double', 'master', 'straight']),
     ...Array.isArray(o.starts) && o.starts.length === n && { starts: o.starts.map(v => within(v, 2, 1001, 501)) },
   }),
+  innings: o => ({ wickets: within(o.wickets, 1, 20, 11), bowl: oneOf(o.bowl, ['all', 'one']) }),
   cricket: o => ({ style: oneOf(o.style, ['standard', 'cutthroat', 'quick']), numbers: oneOf(o.numbers, ['short', 'long']) }),
   clock: o => ({ part: oneOf(o.part, ['any', 'double', 'treble']) }),
   shanghai: o => ({ rounds: within(o.rounds, 1, 20, 7) }),
@@ -48,9 +49,9 @@ const OPTS = {
   },
   high: o => ({ rounds: within(o.rounds, 1, 30, 7) }),
 };
-const CROWD = 20;   // the most who can play Killer, because that's how many numbers there are
+const CROWD = 20;   // the most who can play Killer, because that's how many numbers there are. Cricket uses the same list of people
 function tidyMatch(m) {
-  if (!m || !isId(m.id) || !GAMES[m.game] || !Array.isArray(m.who) || !m.who.length || m.who.length > (m.game === 'killer' ? CROWD : 8)) return null;
+  if (!m || !isId(m.id) || !GAMES[m.game] || !Array.isArray(m.who) || m.who.length < (m.game === 'innings' ? 2 : 1) || m.who.length > (['killer', 'innings'].includes(m.game) ? CROWD : 8)) return null;
   // Somebody who's only there for the night has a name and nothing else
   const who = m.who.map(w => w && ('bot' in w ? { bot: within(w.bot, 10, 115, 40), name: words(w.name, 20) || 'Computer' } : w.guest ? { guest: true, name: words(w.name, 20) || 'Guest' } : isId(w.id) && { id: w.id, name: words(w.name, 20) || 'Player' }));
   if (!who.every(Boolean)) return null;
@@ -82,12 +83,12 @@ function tidy(raw) {
   out.matches = once((raw?.matches ?? []).map(tidyMatch), 'id').sort((a, b) => a.at - b.at);
   out.drills = (raw?.drills ?? []).map(tidyDrill).filter(Boolean).sort((a, b) => a.at - b.at);
   out.outs = tidyOuts(raw?.outs);
-  const s = raw?.set ?? {};
+  const s = raw?.set ?? {}, crowd = s.crowd ?? s.killer;   // Killer had it to itself for an afternoon
   Object.assign(out.set, {
     me: out.players.some(p => p.id === s.me) ? s.me : out.players[0]?.id ?? '', caller: !!s.caller, hints: s.hints !== false, ask: s.ask !== false,
     pad: oneOf(s.pad, ['total', 'dart']), form: [5, 10, 20, 0].includes(s.form) ? s.form : 10, setup: s.setup && typeof s.setup === 'object' ? s.setup : null,
     quiz: { range: oneOf(s.quiz?.range, ['61-100', '41-60', '101-130', '131-170', 'all', 'shaky']), hand: s.quiz?.hand === 2 ? 2 : 3 },
-    killer: { lives: within(s.killer?.lives, 1, CROWD, 7), who: Array.isArray(s.killer?.who) ? s.killer.who.map(w => w?.bot ? { bot: true } : out.players.some(p => p.id === w?.id) ? { id: w.id } : { name: words(w?.name, 20) }).filter(w => w.bot || w.id || w.name).slice(0, CROWD) : null },
+    crowd: { lives: within(crowd?.lives, 1, 20, 7), wickets: within(crowd?.wickets, 1, 20, 11), bowl: oneOf(crowd?.bowl, ['all', 'one']), who: Array.isArray(crowd?.who) ? crowd.who.map(w => w?.bot ? { bot: true } : out.players.some(p => p.id === w?.id) ? { id: w.id } : { name: words(w?.name, 20) }).filter(w => w.bot || w.id || w.name).slice(0, CROWD) : null },
   });
   return out;
 }

@@ -43,8 +43,21 @@ function callsFor(match) {
     // With a crowd, half the job is remembering whose throw it is and what they're after
     if (!s.over && !('bot' in match.who[s.turn])) add(s.killer[s.turn] ? `${named(s.turn)} to throw` : `${named(s.turn)}, you require double ${inWords(s.numbers[s.turn])}`);
   }
+  if (match.game === 'innings') {
+    const b = was.batter, took = s.taken[p] - was.taken[p], next = s.turn, fresh = s.batter !== b, last = s.batter === match.who.length - 1;
+    if (p === b) score(s.runs[p] - was.runs[p], s.runs[p] - was.runs[p] === 180); else add(took ? `${inWords(took)} wicket${took > 1 ? 's' : ''}` : 'No wickets');
+    if (s.lost[b] === s.wickets) add(`${named(b)} is all out for ${inWords(s.runs[b]) || 'nothing'}`);
+    if (!s.over && !('bot' in match.who[next])) {
+      const need = s.best + 1 - s.runs[next];
+      if (next !== s.batter) { if (match.who.length > 2) add(`${named(next)} to bowl`); }
+      else if (last && (fresh || need <= 180)) add(`${named(next)}, you require ${inWords(need)}`);
+      else if (fresh || match.who.length > 2) add(`${named(next)} to bat`);
+    }
+  }
   if (s.over) {
+    const [by, what] = match.game === 'innings' && s.winner !== null ? winBy(s) : [];
     if (s.winner === null) add('It’s a draw', true);
+    else if (by) add(`${named(s.winner)} wins by ${inWords(by)} ${what}${by > 1 ? 's' : ''}`, true);
     else if (['cricket', 'clock'].includes(match.game) || s.shanghai) add(`Game shot, ${named(s.winner)}`, true);
     else add(match.who.length > 1 ? `${named(s.winner)} wins` : `Finished on ${inWords(s.points[0]) || 'nothing'}`, true);
   }

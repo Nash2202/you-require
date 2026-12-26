@@ -210,7 +210,7 @@ input.big:not([type=radio]) { height: 60px; font: 400 40px/1 var(--big); letter-
 /* ---------- a match ---------- */
 
 [data-view=match] #toast { top: auto; bottom: calc(var(--foot) + 312px); }   /* over the empty part, not the scores */
-[data-view=match]:has(.killer) #toast { top: calc(var(--top) + 4px); bottom: auto; }
+[data-view=match]:has(.foes) #toast { top: calc(var(--top) + 4px); bottom: auto; }
 
 #view > :is(.match, .quiz, .drill) { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .match .dock, .quiz .dock, .drill .dock { position: static; margin-top: auto; padding-top: 6px; }
@@ -335,8 +335,9 @@ input.big:not([type=radio]) { height: 60px; font: 400 40px/1 var(--big); letter-
 .foes + .mid { container-type: size; } @container (max-height: 120px) { .foes + .mid .board { display: none; } }   /* the board gets whatever room's left, or goes if there isn't much */
 .foe { display: flex; align-items: center; gap: 6px; min-height: 58px; border-bottom: 1px solid var(--line); }
 .foe > strong { flex: none; width: 34px; margin-right: 6px; font: 400 36px/1 var(--big); text-align: center; }
-.foe > div { flex: 1; display: grid; gap: 5px; }
+.foe > div { flex: 1; display: grid; gap: 5px; } .foe > div:has(small) { gap: 1px; }
 .foe p { display: flex; align-items: center; gap: 8px; } .foe p b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.foe small { color: var(--soft); line-height: 1.2; } .foe .key small { color: inherit; }
 .foe em { flex: none; padding: 2px 7px 3px; border-radius: 4px; background: var(--red); color: #fff; font-size: 13px; font-weight: 650; line-height: 1.2; }
 .foe .lives { gap: 3px; } .foe .lives i { flex: 0 1 13px; height: 6px; }
 .foe .left { flex: none; margin-inline: 4px; font-size: 14px; color: var(--soft); } .foe .left b { font: 400 30px/1 var(--big); color: var(--ink); }
@@ -401,7 +402,7 @@ input.big:not([type=radio]) { height: 60px; font: 400 40px/1 var(--big); letter-
 /* ---------- players ---------- */
 
 [data-view=profile] .bar { background: var(--black); color: #fff; }
-:is([data-view=invite], [data-view=killer]) .bar { background: var(--red); color: #fff; }
+:is([data-view=invite], [data-view=crowd]) .bar { background: var(--red); color: #fff; }
 .prof { padding-top: 0; } .prof strong { display: block; font: 400 124px/.86 var(--big); padding-top: 10px; }
 .prof .pick { max-width: 440px; margin-top: 14px; background: var(--wash); } .prof .pick button { padding-inline: 2px; } .prof .pick [aria-pressed=true] { background: #fff; color: #161616; }
 .chart .legend { margin: 4px 0 14px; }

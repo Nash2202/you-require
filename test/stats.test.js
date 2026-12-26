@@ -113,16 +113,21 @@ test('drills: the computer can play every one, whatever the options', () => {
 test('matches survive being packed and read back', () => {
   for (const m of [sim(55, 2), match([T(60), { got: 0, used: 3, tries: 2, bust: true }, ['T20', 'M']])]) assert.deepEqual(store.tidyMatch(JSON.parse(JSON.stringify(store.packMatch(m)))), m);
 });
-test('killer: people who aren’t saved players, and as many as there are numbers', () => {
+test('killer and cricket: people who aren’t saved players, and as many as there are numbers', () => {
   const guests = n => [...Array(n)].map((_, i) => ({ guest: true, name: 'G' + i })), m = (n, opt = {}, log = 'D5.D9.M') => store.tidyMatch({ id: 'k', at: 1, game: 'killer', opt: { lives: 7, trebles: true, numbers: [...Array(n)].map((_, i) => i + 1), ...opt }, who: [{ id: 'a', name: 'A' }, ...guests(n - 1)], log });
   const seven = m(7); assert.deepEqual(seven.who[1], { guest: true, name: 'G0' }); assert.deepEqual(store.tidyMatch(JSON.parse(JSON.stringify(store.packMatch(seven)))), seven);
   assert.ok(m(20)); assert.equal(m(21), null); assert.equal(store.tidyMatch({ ...m(9), game: 'high', opt: {} }), null, 'every other game stops at eight');
   assert.deepEqual(m(3, { numbers: [4, 17] }, '').opt, { lives: 7, trebles: true, numbers: [4, 17] }, 'part way through choosing'); assert.deepEqual(m(3, { numbers: [4, 4, 21] }, '').opt.numbers, []);
   assert.deepEqual(store.tidyMatch({ id: 'k', at: 1, game: 'killer', opt: { lives: 3, numbers: [7, 16] }, who: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }], log: '' }).opt, { lives: 3, numbers: [7, 16] }, 'one from before');
   const won = m(2, { lives: 1, numbers: [5, 9] }, 'D5.D9'); assert.ok(g.play(won).over); assert.deepEqual(st.headToHead([won], 'a'), [], 'a guest isn’t the computer'); assert.equal(st.tally(won, 'a').darts, 0);
-  const set = who => store.tidy({ players: [{ id: 'a', name: 'A' }], set: { killer: { lives: 5, who } } }).set.killer;
-  assert.deepEqual(set([{ id: 'a' }, { id: 'gone' }, { name: ' Big  Dave ' }, { bot: true }, null, {}]), { lives: 5, who: [{ id: 'a' }, { name: 'Big Dave' }, { bot: true }] });
-  assert.equal(set(guests(30)).who.length, 20); assert.deepEqual(store.tidy({}).set.killer, { lives: 7, who: null });
+  const set = who => store.tidy({ players: [{ id: 'a', name: 'A' }], set: { killer: { lives: 5, who } } }).set.crowd;
+  assert.deepEqual(set([{ id: 'a' }, { id: 'gone' }, { name: ' Big  Dave ' }, { bot: true }, null, {}]), { lives: 5, wickets: 11, bowl: 'all', who: [{ id: 'a' }, { name: 'Big Dave' }, { bot: true }] }, 'the list from when it was only for Killer');
+  assert.equal(set(guests(30)).who.length, 20); assert.deepEqual(store.tidy({}).set.crowd, { lives: 7, wickets: 11, bowl: 'all', who: null });
+  const again = { who: [{ name: 'Jo' }], lives: 3, wickets: 5, bowl: 'one' }; assert.deepEqual(store.tidy({ set: { crowd: again, killer: { lives: 9 } } }).set.crowd, again);
+  const cricket = (n, opt = {}, log = '60/3/0 S25.D25.M') => store.tidyMatch({ id: 'c', at: 1, game: 'innings', opt: { wickets: 11, bowl: 'all', ...opt }, who: [{ id: 'a', name: 'A' }, ...guests(n - 1)], log });
+  assert.ok(cricket(20)); assert.equal(cricket(21), null); assert.equal(cricket(1), null, 'there has to be somebody to bowl'); assert.deepEqual(cricket(3, { wickets: 99, bowl: 'x' }).opt, { wickets: 11, bowl: 'all' });
+  assert.deepEqual(store.tidyMatch(JSON.parse(JSON.stringify(store.packMatch(cricket(5))))), cricket(5));
+  assert.deepEqual(st.cricketRates([cricket(2, { wickets: 2 }, '60/3/0 D25 S20.S20.S5 M.S25.M')], 'a'), { runs: 60, wickets: 1 }); assert.deepEqual(st.cricketRates([], 'a'), { runs: 0, wickets: 0 });
 });
 test('restoring a backup twice adds nothing the second time, and junk is refused', () => {
   const fresh = () => store.use({ players: [], matches: [], drills: [], outs: {}, set: { me: '' }, live: {} });
