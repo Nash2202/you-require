@@ -263,7 +263,8 @@ input.big:not([type=radio]) { height: 60px; font: 400 40px/1 var(--big); letter-
 .key.hot { background: var(--ink); color: var(--bg); }
 .key.hot:active { opacity: .7; }
 .key.dbl { background: var(--red); color: #fff; } .key.trb { background: var(--green); color: #fff; }
-.key.dbl:active, .key.trb:active { filter: brightness(.8); }
+.key.sand { background: var(--sisal); color: #161616; }
+.key:is(.dbl, .trb, .sand):active { filter: brightness(.8); }
 .big .key { min-height: 76px; }
 .foot .key { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 46px; font: 600 16px/1 "Libre Franklin", sans-serif; }
 .times { margin-bottom: 5px; }

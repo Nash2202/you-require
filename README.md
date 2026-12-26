@@ -9,7 +9,7 @@ Score against friends, or against a computer that plays to your own average. Lea
 - 501, 301, 701 or any other start, with legs, sets, double in, master out and head starts
 - Round the clock, Shanghai, Halve it and High score
 - One to eight players, any mix of people and computer players
-- Cricket, the pub one. One player bats while everybody else bowls at the bull, and they all get an innings
+- Cricket, the pub one. One player bats while everybody else bowls at the bull, and they all get an innings. Bowl a big single or a double and the batter gets the points
 - Killer. Throw for a number, hit its double to become a killer, then take everybody else's lives
 - Cricket and Killer take up to twenty. Type in whoever's there and they don't become players with stats. The names are kept, so playing again is one tap
 - Someone on another phone, in the same room or miles away. You both keep the stats
