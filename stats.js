@@ -136,11 +136,17 @@ function headToHead(matches, id) {
   return Object.values(rows).sort((a, b) => b.won + b.lost - a.won - a.lost);
 }
 
-// Cricket is measured in marks per visit instead of an average
+// Cricket is measured in runs for each go at batting, and wickets for each go at bowling
+function cricketRates(matches, id) {
+  let runs = 0, faced = 0, wickets = 0, bowled = 0;
+  for (const m of played(matches, id, 'innings')) { const p = m.who.findIndex(w => w.id === id), s = play(m); runs += s.runs[p]; faced += s.faced[p]; wickets += s.taken[p]; bowled += s.thrown[p] - s.faced[p]; }
+  return { runs: per3(runs, faced), wickets: per3(wickets, bowled) };
+}
+// American cricket, in marks per visit
 function marksPerVisit(matches, id) {
   let marks = 0, darts = 0;
   for (const m of played(matches, id, 'cricket')) { const p = m.who.findIndex(w => w.id === id), s = play(m); marks += s.hits[p]; darts += s.thrown[p]; }
   return darts ? marks / darts * 3 : 0;
 }
 
-if (typeof module === 'object') module.exports = { BANDS, FORM, tally, add, average, average9, checkout, played, figures, formOf, averagesOver, trend, headToHead, marksPerVisit };
+if (typeof module === 'object') module.exports = { BANDS, FORM, tally, add, average, average9, checkout, played, figures, formOf, averagesOver, trend, headToHead, cricketRates, marksPerVisit };

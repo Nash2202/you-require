@@ -15,7 +15,7 @@ if (typeof module === 'object') Object.assign(globalThis, require('./board.js'),
 const DATABASE = 'https://you-require-default-rtdb.europe-west1.firebasedatabase.app';
 
 const online = (() => {
-  const VERSION = 1;               // goes up when a change to the app means an older version couldn't follow a match
+  const VERSION = 2;               // goes up when a change to the app means an older version couldn't follow a match
   const CODE_LASTS = 15 * 6e4;
   const LINGER = 2 * 36e5;         // how long after a match a phone still listens out for another
   const LEFT = 1e9;                // what a phone says it's got once it has gone for good
@@ -255,7 +255,7 @@ const online = (() => {
     if (is !== was) { match.log = sent.match.log; asking = null; typed = ''; }
     const s = play(match), now = visits(match);
     if (asking && !mayScore(match, s.turn)) { asking = null; typed = ''; }
-    if (now > had) { if (now === had + 1 && is.startsWith(was)) announce(match, before, s); settle(); } else if (match.log.flat().length < old.flat().length) toast(`${them()} took back a score`);
+    if (now > had) { if (now === had + 1 && is.startsWith(was)) { announce(match, before, s); shout(match, before, s); } settle(); } else if (match.log.flat().length < old.flat().length) toast(`${them()} took back a score`);
     if (sent.stop || s.over) settleUp(match, sent.stop); else refresh();
   }
   // Matches that finished while this phone wasn't listening come along with the next one

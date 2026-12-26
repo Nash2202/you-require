@@ -59,7 +59,7 @@ test('undo takes back one dart, or one typed visit, and anything the computer di
   assert.equal(g.undo(first), false); assert.deepEqual(first.log, [['T20', 'S20', 'S20']], 'you can’t make the computer throw again');
 });
 const dart = (game, opt, log, n = 2) => g.play({ game, opt, who: people(n), log });
-test('cricket', () => {
+test('American cricket, for the matches that were saved', () => {
   let s = dart('cricket', { style: 'standard', numbers: 'short' }, [['T20', 'T20', 'S20'], ['S20', 'M', 'M'], ['S20']]);
   assert.equal(s.points[0], 100); assert.equal(s.marks[1][20], 1);
   s = dart('cricket', { style: 'standard', numbers: 'short' }, [['T20', 'M', 'M'], ['T20', 'M', 'M'], ['T20']]); assert.equal(s.points[0], 0, 'nothing scores once everyone has closed it');
@@ -90,7 +90,7 @@ test('killer: a double makes you one, then doubles take one life, trebles two an
   s = killer([['D5', 'S9', 'S20'], ['M', 'M', 'M'], ['M', 'M', 'M'], ['D5', 'T5', 'D1']]); assert.deepEqual(s.lives, [7, 7, 7], 'nor do singles, your own number, or one that isn’t anybody’s');
 });
 test('killer: when your lives have gone you’re out, and the last one left wins', () => {
-  let s = killer([['D5', 'T9', 'M']], { lives: 1 }); assert.deepEqual(s.lives, [1, 0, 1]); assert.equal(s.taken[0], 1, 'a treble can’t take more than there are'); assert.equal(s.turn, 2, 'whoever’s out is skipped'); assert.equal(g.killerNext(s), 0);
+  let s = killer([['D5', 'T9', 'M']], { lives: 1 }); assert.deepEqual(s.lives, [1, 0, 1]); assert.equal(s.taken[0], 1, 'a treble can’t take more than there are'); assert.equal(s.turn, 2, 'whoever’s out is skipped'); assert.equal(g.nextUp({ game: 'killer', opt: { lives: 1, trebles: true, numbers: [5, 9, 20] }, who: people(3), log: [['D5', 'T9', 'M']] }, s), 0);
   s = killer([['D5', 'T9', 'T9'], ['D20', 'D5', 'M'], ['T20', 'T1', 'M'], ['D1', 'D5']], { lives: 2 }, 4);   // the second one's out before they've thrown
   assert.deepEqual(s.lives, [1, 0, 2, 1]); assert.deepEqual(s.gone, [1]); assert.equal(s.taken[0], 3); assert.equal(s.turn, 0); assert.ok(!s.over);
   s = killer([['D5', 'T9', 'T20']], { lives: 2 }); assert.ok(s.over); assert.equal(s.winner, 0); assert.deepEqual(s.gone, [1, 2]);
@@ -124,11 +124,47 @@ test('killer: a match saved under the old rules still comes out the way it did',
   s = dart('killer', { lives: 2, numbers: [7, 16] }, [['D7', 'D7', 'M']]); assert.deepEqual(s.lives, [1, 2], 'hitting your own used to cost you');
   s = dart('killer', { lives: 2, numbers: [7, 16] }, [['D7', 'T16', 'M']]); assert.deepEqual(s.lives, [2, 2], 'and trebles didn’t count');
 });
+const innings = (log, opt = {}, n = 3) => dart('innings', { wickets: 11, ...opt }, log, n), MISS = ['M', 'M', 'M'];
+test('cricket: the batter scores, and the bowlers take one for the outer bull and two for the bull', () => {
+  let s = innings([T(60), ['S25', 'D25', 'T20']]); assert.deepEqual(s.runs, [60, 0, 0]); assert.deepEqual(s.lost, [3, 0, 0]); assert.deepEqual(s.taken, [0, 3, 0]);
+  s = innings([['S25', 'D25', 'T20']]); assert.equal(s.runs[0], 135); assert.equal(s.lost[0], 0, 'the bull’s only runs when you’re batting');
+  const order = (opt, n) => innings(Array(9).fill(MISS), opt, n).visits.map(v => v.p);
+  assert.deepEqual(order({}, 4), [0, 1, 2, 3, 0, 1, 2, 3, 0], 'everyone bowls between the batter’s goes'); assert.deepEqual(order({ bowl: 'one' }, 4), [0, 1, 0, 2, 0, 3, 0, 1, 0], 'or one of them does');
+  assert.deepEqual(order({}, 2), order({ bowl: 'one' }, 2));
+});
+test('cricket: when the wickets have gone, the next one’s in', () => {
+  const opt = { wickets: 3 }, gone = ['D25', 'D25'];   // three wickets with two darts, so the third isn't thrown
+  let s = innings([T(60), gone], opt); assert.deepEqual(s.lost, [3, 0, 0]); assert.equal(s.taken[1], 3, 'there was only one left to take'); assert.equal(s.batter, 1); assert.equal(s.turn, 1); assert.deepEqual(s.visit, []); assert.equal(s.inHand, 3); assert.equal(s.best, 60);
+  s = innings([T(60), gone, T(100)], opt); assert.equal(s.turn, 2, 'whoever’s after the batter bowls first'); s = innings([T(60), gone, T(100), MISS], opt); assert.equal(s.turn, 0, 'and round to the start');
+  s = innings([T(60), MISS, T(60), gone, T(100), gone], { ...opt, bowl: 'one' }); assert.deepEqual(s.visits.map(v => v.p), [0, 1, 0, 2, 1, 2], 'one at a time starts afresh for each batter'); assert.equal(s.batter, 2);
+});
+test('cricket: the most runs wins, and whoever’s last only has to pass the best', () => {
+  const opt = { wickets: 2 }, out = ['D25'], two = (...log) => innings(log, opt, 2);
+  let s = two(T(60), out, T(41), out); assert.ok(s.over); assert.equal(s.winner, 0); assert.deepEqual(g.winBy(s), [19, 'run']);
+  s = two(T(60), out, T(60), ['S25', 'M', 'M']); assert.ok(!s.over, 'level isn’t enough'); s = two(T(60), out, T(60), ['S25', 'M', 'M'], ['S1']); assert.ok(s.over); assert.equal(s.winner, 1); assert.deepEqual(g.winBy(s), [1, 'wicket']);
+  s = two(T(60), out, T(60), out); assert.ok(s.over); assert.equal(s.winner, null, 'a tie');
+  s = innings([T(60), out, T(100), out], opt); assert.ok(!s.over, 'passing it before everyone’s batted doesn’t end it'); assert.equal(s.best, 100); assert.equal(s.turn, 2);
+});
+test('cricket: undo takes back a hit, a bowler’s misses together, or the batter’s whole score', () => {
+  const m = { game: 'innings', opt: { wickets: 3 }, who: people(3), log: [['T20', 'M', 'M'], ['S25', 'M', 'M'], MISS, T(45), ['D25']] };
+  g.undo(m); assert.equal(m.log.length, 4); assert.equal(g.play(m).batter, 0, 'the innings is back on'); g.undo(m); assert.equal(m.log.length, 3); g.undo(m); assert.equal(m.log.length, 2);
+  g.undo(m); assert.deepEqual(m.log[1], ['S25']); g.undo(m); assert.equal(m.log.length, 1); g.undo(m); assert.deepEqual(m.log, [['T20', 'M']], 'the batter’s misses are put in one at a time, so they come out like that');
+  assert.equal(g.nextUp(m, g.play(m)), 1);
+});
+test('cricket: any number of people, and it all adds up', () => {
+  for (const bowl of ['all', 'one']) for (const n of [2, 3, 7, 20]) {
+    const m = { game: 'innings', opt: { wickets: 11, bowl }, who: [...Array(n)].map((_, p) => ({ bot: 40 + p * 3, name: 'B' + p })), log: [] };
+    let s = g.play(m), at = 0;
+    for (let darts = 0; !s.over; s = g.play(m)) { assert.ok(s.batter === at || s.batter === at + 1); at = s.batter; g.addDart(m, g.botDart(m, s).dart); assert.ok(++darts < 40000); }
+    assert.equal(g.sum(s.taken), g.sum(s.lost)); assert.ok(s.lost.slice(0, -1).every(l => l === 11)); assert.equal(s.winner === n - 1, s.lost[n - 1] < 11 || s.runs[n - 1] > s.best);
+    for (const [p, v] of s.runs.entries()) if (s.winner !== null && p !== s.winner) assert.ok(v < s.runs[s.winner]);
+  }
+});
 test('high score', () => {
   const s = dart('high', { rounds: 2 }, [T(60), T(45), ['T20', 'S20', 'S20'], T(180)]); assert.ok(s.over); assert.deepEqual(s.points, [160, 225]); assert.equal(s.winner, 1);
 });
 test('the computer can finish every game', () => {
-  const cases = [['x01', { start: 301, legs: 2, in: 'double', out: 'double' }], ['x01', { start: 170, out: 'master' }], ['x01', { start: 170, out: 'straight' }], ['cricket', { style: 'standard', numbers: 'short' }], ['cricket', { style: 'cutthroat', numbers: 'long' }], ['cricket', { style: 'quick', numbers: 'short' }], ['clock', { part: 'any' }], ['clock', { part: 'treble' }], ['shanghai', { rounds: 7 }], ['halve', {}], ['killer', { lives: 3, numbers: [7, 16, 3] }], ['killer', { lives: 7, trebles: true, numbers: [7, 16, 3] }], ['high', { rounds: 7 }]];
+  const cases = [['x01', { start: 301, legs: 2, in: 'double', out: 'double' }], ['x01', { start: 170, out: 'master' }], ['x01', { start: 170, out: 'straight' }], ['cricket', { style: 'standard', numbers: 'short' }], ['cricket', { style: 'cutthroat', numbers: 'long' }], ['cricket', { style: 'quick', numbers: 'short' }], ['clock', { part: 'any' }], ['clock', { part: 'treble' }], ['shanghai', { rounds: 7 }], ['halve', {}], ['killer', { lives: 3, numbers: [7, 16, 3] }], ['killer', { lives: 7, trebles: true, numbers: [7, 16, 3] }], ['innings', { wickets: 11 }], ['high', { rounds: 7 }]];
   for (const [game, opt] of cases) {
     const m = { game, opt, who: [40, 60, 90].map(bot => ({ bot, name: 'B' })), log: [] };
     let darts = 0;

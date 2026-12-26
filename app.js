@@ -2,7 +2,7 @@
 // Starts everything up and passes button presses on.
 
 const DO = {
-  ...PLAY_DO, ...KILLER_DO, ...LOBBY_DO, ...TRAINER_DO, ...TRAIN_DO, ...PROFILE_DO,
+  ...PLAY_DO, ...CROWD_DO, ...KILLER_DO, ...LOBBY_DO, ...TRAINER_DO, ...TRAIN_DO, ...PROFILE_DO,
   tab, back, shut: closeSheet,
   sure() { const then = sure; sure = null; closeSheet(); then?.(); },
   update() { location.reload(); },
