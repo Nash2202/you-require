@@ -13,7 +13,7 @@ if (typeof module === 'object') Object.assign(globalThis, require('./board.js'),
 
 const GAMES = {
   x01: { name: '501', about: '' },
-  innings: { name: 'Cricket', about: 'You bat once each while the other one bowls. The batter scores as many as they can. The bowler goes for the bull: one wicket for the outer, two for the bull. Most runs wins.' },
+  innings: { name: 'Cricket', about: 'You bat once each while the other one bowls. The batter scores as many as they can. The bowler goes for the bull: one wicket for the outer, two for the bull. If they hit a big single or a double, the batter gets those points. Most runs wins.' },
   cricket: { name: 'American cricket', about: 'Hit 20, 19, 18, 17, 16, 15 and the bull three times each to close them. Score points on any you’ve closed that somebody else hasn’t. Close the lot without being behind on points and you win.' },
   clock: { name: 'Round the clock', about: 'Hit 1 to 20 in order, then the bull. First one there wins.' },
   shanghai: { name: 'Shanghai', about: 'Everyone throws at 1, then 2, then 3 and so on, scoring only that number. A single, double and treble of it in one visit is a Shanghai and wins on the spot.' },
@@ -144,19 +144,21 @@ function leader(scores, low) {
 // Cricket the way it's played in pubs. Everybody bats in turn, while all the others bowl. The batter scores what they can. For a
 // bowler, the outer bull takes a wicket and the bull takes two. Once they've all gone the next one's in, and the most runs wins,
 // so whoever's last to bat only has to pass the best so far. Either everyone bowls between the batter's goes, or one of them does.
+// A bowler who lands outside the treble ring gives the batter what they hit. Matches from before that was the rule don't have
+// opt.wides, and nothing a bowler hit in those gave anything away.
+const isWide = dart => bed(dart) > 0 && bed(dart) < 25 && dart[0] !== 'T';   // a bowler's single is always a big one. A small one goes down as a miss
 function playInnings(match) {
-  const { wickets = 11, bowl = 'all' } = match.opt, n = match.who.length, each = () => match.who.map(() => 0);
-  const s = { wickets, batter: 0, bowler: 1, best: 0, runs: each(), lost: each(), taken: each(), faced: each() };   // "faced" is darts thrown while batting
+  const { wickets = 11, bowl = 'all', wides } = match.opt, n = match.who.length, each = () => match.who.map(() => 0);
+  // "faced" is darts thrown while batting, "gave" is runs a bowler gave away, and "extras" is how many of a batter's came from that
+  const s = { wickets, batter: 0, bowler: 1, best: 0, runs: each(), lost: each(), taken: each(), faced: each(), gave: each(), extras: each() };
   let goes = 0;   // how many the bowlers have had at this batter
   const bowling = () => (s.batter + 1 + goes % (n - 1)) % n;
+  const score = (b, runs) => { s.runs[b] += runs; if (b === n - 1 && s.runs[b] > s.best) { s.over = true; s.winner = b; } };
   s.end = () => { if (s.batter < n) return false; s.batter = n - 1; s.over = true; s.winner = leader(s.runs); return true; };
   return playDarts(match, s, (p, dart) => {
     const b = s.batter;
-    if (p === b) {
-      s.runs[b] += isTotal(dart) ? dart.got : worth(dart); s.faced[b] += isTotal(dart) ? 3 : 1;
-      if (b === n - 1 && s.runs[b] > s.best) { s.over = true; s.winner = b; }
-      return false;
-    }
+    if (p === b) { score(b, isTotal(dart) ? dart.got : worth(dart)); s.faced[b] += isTotal(dart) ? 3 : 1; return false; }
+    if (wides && isWide(dart)) { score(b, worth(dart)); s.extras[b] += worth(dart); s.gave[p] += worth(dart); return false; }
     const took = Math.min(s.wickets - s.lost[b], dart === 'D25' ? 2 : dart === 'S25' ? 1 : 0);
     s.lost[b] += took; s.taken[p] += took;
     return s.lost[b] === s.wickets;
@@ -348,7 +350,9 @@ function botAim(match, s, random = Math.random) {
   }
 }
 function botDart(match, s, random = Math.random) {
-  return throwDart(botAim(match, s, random), sigmaFor(match.who[s.turn].bot), random);
+  const thrown = throwDart(botAim(match, s, random), sigmaFor(match.who[s.turn].bot), random);
+  if (match.opt.wides && s.turn !== s.batter && isWide(thrown.dart) && Math.hypot(...thrown.at) < RING.treble[0]) thrown.dart = 'M';   // a small single
+  return thrown;
 }
 
-if (typeof module === 'object') module.exports = { GAMES, HALVE, CRICKET, atDouble, play, addTotal, addDart, undo, botAim, botDart, possibleTries, possibleDarts, possibleScore, hitsOnly, nextUp, winBy, dealNumbers, clockDart, halveHit, isTotal, sum, leader };
+if (typeof module === 'object') module.exports = { GAMES, HALVE, CRICKET, atDouble, play, addTotal, addDart, undo, botAim, botDart, possibleTries, possibleDarts, possibleScore, isWide, hitsOnly, nextUp, winBy, dealNumbers, clockDart, halveHit, isTotal, sum, leader };

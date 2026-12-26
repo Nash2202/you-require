@@ -15,7 +15,7 @@ if (typeof module === 'object') Object.assign(globalThis, require('./board.js'),
 const DATABASE = 'https://you-require-default-rtdb.europe-west1.firebasedatabase.app';
 
 const online = (() => {
-  const VERSION = 2;               // goes up when a change to the app means an older version couldn't follow a match
+  const VERSION = 3;               // goes up when a change to the app means an older version couldn't follow a match
   const CODE_LASTS = 15 * 6e4;
   const LINGER = 2 * 36e5;         // how long after a match a phone still listens out for another
   const LEFT = 1e9;                // what a phone says it's got once it has gone for good

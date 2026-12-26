@@ -37,7 +37,7 @@ const OPTS = {
     in: oneOf(o.in, ['straight', 'double']), out: oneOf(o.out, ['double', 'master', 'straight']),
     ...Array.isArray(o.starts) && o.starts.length === n && { starts: o.starts.map(v => within(v, 2, 1001, 501)) },
   }),
-  innings: o => ({ wickets: within(o.wickets, 1, 20, 11), bowl: oneOf(o.bowl, ['all', 'one']) }),
+  innings: o => ({ wickets: within(o.wickets, 1, 20, 11), bowl: oneOf(o.bowl, ['all', 'one']), ...o.wides === true && { wides: true } }),
   cricket: o => ({ style: oneOf(o.style, ['standard', 'cutthroat', 'quick']), numbers: oneOf(o.numbers, ['short', 'long']) }),
   clock: o => ({ part: oneOf(o.part, ['any', 'double', 'treble']) }),
   shanghai: o => ({ rounds: within(o.rounds, 1, 20, 7) }),

@@ -58,6 +58,8 @@ test('cricket is called', () => {
   assert.deepEqual(x([got(60), ['D25', 'S25'], got(41), ['D25', 'S25']]), ['three wickets', 'Dad is all out for forty-one', 'Liam wins by nineteen runs']);
   assert.deepEqual(x([got(60), ['D25', 'S25'], got(100)]), ['one hundred', 'Dad wins by three wickets']);
   assert.deepEqual(x([got(60)], {}, [liam, dad, tom]), ['sixty', 'Dad to bowl']); assert.deepEqual(x([got(60), ['M', 'M', 'M'], ['S25', 'M', 'M']], {}, [liam, dad, tom]), ['one wicket', 'Liam to bat']);
+  assert.deepEqual(x([got(60), ['S12', 'S25', 'M']], { wides: true }), ['one wicket', 'twelve to Liam']); assert.deepEqual(x([got(60), ['S12', 'M', 'M']], { wides: true }, [liam, dad, tom]), ['twelve to Liam', 'Tom to bowl']);
+  assert.deepEqual(x([got(60), ['D25', 'S25'], got(41), ['D20']], { wides: true }), ['forty to Dad', 'Dad wins by three wickets']);
   assert.deepEqual(x([got(0), ['D25', 'D25']], {}, [liam, dad, tom]), ['three wickets', 'Liam is all out for nothing', 'Dad to bat']);
 });
 

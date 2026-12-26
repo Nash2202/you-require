@@ -99,6 +99,7 @@ function options(s) {
 function newMatch() {
   const s = setup(), n = s.line.length, o = s.opt[s.game], opt = { ...o };
   if (s.game === 'x01') { delete opt.heads; if (n === 1) opt.sets = 1; if (o.heads && n > 1 && s.line.some((_, i) => (o.heads[i] ?? o.start) !== o.start)) opt.starts = s.line.map((_, i) => o.heads[i] ?? o.start); }
+  if (s.game === 'innings') opt.wides = true;
   const names = {};
   const who = s.line.map(slot => {
     const p = playerOf(slot.id);
@@ -259,6 +260,7 @@ function dartPad(s, { list, only, swap, wide, quiz } = {}) {
 }
 
 function askPad() {
+  if (asking.wide) return widePad();
   const { title, list, act } = asking;
   return `<div class="ask"><h3>${title}</h3><div class="keys big n${list.length}">${list.map(([v, t]) => key(`${act} ${v}`, t, 'hot')).join('')}</div><button class="text" data-do="unask">Go back</button></div>`;
 }

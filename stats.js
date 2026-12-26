@@ -139,7 +139,7 @@ function headToHead(matches, id) {
 // Cricket is measured in runs for each go at batting, and wickets for each go at bowling
 function cricketRates(matches, id) {
   let runs = 0, faced = 0, wickets = 0, bowled = 0;
-  for (const m of played(matches, id, 'innings')) { const p = m.who.findIndex(w => w.id === id), s = play(m); runs += s.runs[p]; faced += s.faced[p]; wickets += s.taken[p]; bowled += s.thrown[p] - s.faced[p]; }
+  for (const m of played(matches, id, 'innings')) { const p = m.who.findIndex(w => w.id === id), s = play(m); runs += s.runs[p] - s.extras[p]; faced += s.faced[p]; wickets += s.taken[p]; bowled += s.thrown[p] - s.faced[p]; }
   return { runs: per3(runs, faced), wickets: per3(wickets, bowled) };
 }
 // American cricket, in marks per visit

@@ -13,10 +13,10 @@ const CROWDS = {
   },
   innings: {
     line: 'Everybody bats once. Most runs wins.',
-    how: ['One player bats and everybody else bowls.', 'The batter scores as many as they can. Every point’s a run.', 'Bowlers go for the bull. The <b>outer bull takes one wicket</b> and the <b>bull takes two</b>.', 'When the wickets have gone, the next player bats.'],
+    how: ['One player bats and everybody else bowls.', 'The batter scores as many as they can. Every point’s a run.', 'Bowlers go for the bull. The <b>outer bull takes one wicket</b> and the <b>bull takes two</b>.', 'If a bowler hits a <b>big single or a double</b>, the batter gets those points.', 'When the wickets have gone, the next player bats.'],
     house: all => house('Wickets each', stepper('house wickets', all.wickets, 1, 20, 'Wickets each'))
       + (all.who.length > 2 ? house('After the batter', pick('house bowl', [['all', 'Everyone bowls'], ['one', 'One bowls']], all.bowl, 'After the batter')) : ''),
-    opt: all => ({ wickets: all.wickets, bowl: all.bowl }),
+    opt: all => ({ wickets: all.wickets, bowl: all.bowl, wides: true }),
   },
 };
 const house = (name, control) => `<div class="opt"><span>${name}</span>${control}</div>`;

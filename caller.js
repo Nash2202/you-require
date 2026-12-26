@@ -44,8 +44,9 @@ function callsFor(match) {
     if (!s.over && !('bot' in match.who[s.turn])) add(s.killer[s.turn] ? `${named(s.turn)} to throw` : `${named(s.turn)}, you require double ${inWords(s.numbers[s.turn])}`);
   }
   if (match.game === 'innings') {
-    const b = was.batter, took = s.taken[p] - was.taken[p], next = s.turn, fresh = s.batter !== b, last = s.batter === match.who.length - 1;
-    if (p === b) score(s.runs[p] - was.runs[p], s.runs[p] - was.runs[p] === 180); else add(took ? `${inWords(took)} wicket${took > 1 ? 's' : ''}` : 'No wickets');
+    const b = was.batter, took = s.taken[p] - was.taken[p], gave = s.gave[p] - was.gave[p], next = s.turn, fresh = s.batter !== b, last = s.batter === match.who.length - 1;
+    if (p === b) score(s.runs[p] - was.runs[p], s.runs[p] - was.runs[p] === 180); else if (took || !gave) add(took ? `${inWords(took)} wicket${took > 1 ? 's' : ''}` : 'No wickets');
+    if (gave) add(`${inWords(gave)} to ${named(b)}`);
     if (s.lost[b] === s.wickets) add(`${named(b)} is all out for ${inWords(s.runs[b]) || 'nothing'}`);
     if (!s.over && !('bot' in match.who[next])) {
       const need = s.best + 1 - s.runs[next];

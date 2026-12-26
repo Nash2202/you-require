@@ -128,6 +128,7 @@ test('killer and cricket: people who aren’t saved players, and as many as ther
   assert.ok(cricket(20)); assert.equal(cricket(21), null); assert.equal(cricket(1), null, 'there has to be somebody to bowl'); assert.deepEqual(cricket(3, { wickets: 99, bowl: 'x' }).opt, { wickets: 11, bowl: 'all' });
   assert.deepEqual(store.tidyMatch(JSON.parse(JSON.stringify(store.packMatch(cricket(5))))), cricket(5));
   assert.deepEqual(st.cricketRates([cricket(2, { wickets: 2 }, '60/3/0 D25 S20.S20.S5 M.S25.M')], 'a'), { runs: 60, wickets: 1 }); assert.deepEqual(st.cricketRates([], 'a'), { runs: 0, wickets: 0 });
+  assert.equal(cricket(3).opt.wides, undefined, 'saved before bowlers could give runs away'); const gifts = cricket(2, { wickets: 2, wides: true }, '60/3/0 D20.S5.M'); assert.equal(gifts.opt.wides, true); assert.equal(g.play(gifts).runs[0], 105); assert.equal(st.cricketRates([gifts], 'a').runs, 60, 'what you were given isn’t your batting');
 });
 test('restoring a backup twice adds nothing the second time, and junk is refused', () => {
   const fresh = () => store.use({ players: [], matches: [], drills: [], outs: {}, set: { me: '' }, live: {} });

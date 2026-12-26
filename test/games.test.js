@@ -145,6 +145,23 @@ test('cricket: the most runs wins, and whoever’s last only has to pass the bes
   s = two(T(60), out, T(60), out); assert.ok(s.over); assert.equal(s.winner, null, 'a tie');
   s = innings([T(60), out, T(100), out], opt); assert.ok(!s.over, 'passing it before everyone’s batted doesn’t end it'); assert.equal(s.best, 100); assert.equal(s.turn, 2);
 });
+test('cricket: a bowler who hits a big single or a double gives those runs to the batter', () => {
+  const wides = (log, opt = {}, n = 3) => innings(log, { wides: true, ...opt }, n);
+  let s = wides([T(60), ['S12', 'D20', 'S25'], ['T20', 'M', 'D25']]); assert.deepEqual(s.runs, [112, 0, 0]); assert.deepEqual(s.gave, [0, 52, 0], 'a treble gives nothing away'); assert.deepEqual(s.extras, [52, 0, 0]); assert.deepEqual(s.taken, [0, 1, 2]);
+  s = wides([T(60), ['S12', 'D20', 'M']], { wickets: 2 }, 2); assert.equal(s.turn, 0, 'they still only get three darts');
+  const chase = [T(60), ['D25'], T(50), ['M', 'M', 'M'], T(5)]; s = wides([...chase, ['S5']], { wickets: 2 }, 2); assert.ok(!s.over, 'level'); s = wides([...chase, ['S5', 'S1']], { wickets: 2 }, 2);
+  assert.ok(s.over, 'and it can win it for them'); assert.equal(s.winner, 1); assert.deepEqual(g.winBy(s), [2, 'wicket']); assert.deepEqual(s.gave, [6, 0]);
+  s = innings([T(60), ['S12', 'D20', 'M']]); assert.equal(s.runs[0], 60, 'matches from before that was the rule'); assert.deepEqual(s.gave, [0, 0, 0]);
+  const m = { game: 'innings', opt: { wickets: 11, wides: true }, who: people(3), log: [T(60), ['S12', 'D20', 'M']] }; g.undo(m); assert.equal(g.play(m).runs[0], 112); g.undo(m); assert.equal(g.play(m).runs[0], 72, 'they undo one at a time');
+});
+test('cricket: when the computer bowls, a small single is only a miss', () => {
+  const m = wides => ({ game: 'innings', opt: { wickets: 11, ...wides && { wides } }, who: [{ id: 'a', name: 'A' }, { bot: 15, name: 'B' }], log: [T(60)] }), seen = {};
+  for (let i = 0; i < 6000; i++) {
+    const { dart, at } = g.botDart(m(true), g.play(m(true))), r = Math.hypot(...at); seen[dart[0]] = true;
+    if (g.isWide(dart)) assert.ok(r > 107 && r <= 170, `${dart} at ${r}`); else if (dart === 'M') assert.ok(r < 99 || r > 170, `a miss at ${r}`);
+  }
+  assert.deepEqual(Object.keys(seen).sort(), ['D', 'M', 'S', 'T']); assert.ok([...Array(400)].some(() => { const { dart, at } = g.botDart(m(), g.play(m())); return dart[0] === 'S' && dart !== 'S25' && Math.hypot(...at) < 99; }), 'matches from before are left alone');
+});
 test('cricket: undo takes back a hit, a bowler’s misses together, or the batter’s whole score', () => {
   const m = { game: 'innings', opt: { wickets: 3 }, who: people(3), log: [['T20', 'M', 'M'], ['S25', 'M', 'M'], MISS, T(45), ['D25']] };
   g.undo(m); assert.equal(m.log.length, 4); assert.equal(g.play(m).batter, 0, 'the innings is back on'); g.undo(m); assert.equal(m.log.length, 3); g.undo(m); assert.equal(m.log.length, 2);
@@ -153,10 +170,10 @@ test('cricket: undo takes back a hit, a bowler’s misses together, or the batte
 });
 test('cricket: any number of people, and it all adds up', () => {
   for (const bowl of ['all', 'one']) for (const n of [2, 3, 7, 20]) {
-    const m = { game: 'innings', opt: { wickets: 11, bowl }, who: [...Array(n)].map((_, p) => ({ bot: 40 + p * 3, name: 'B' + p })), log: [] };
+    const m = { game: 'innings', opt: { wickets: 11, bowl, wides: true }, who: [...Array(n)].map((_, p) => ({ bot: 18 + p * 4, name: 'B' + p })), log: [] };
     let s = g.play(m), at = 0;
     for (let darts = 0; !s.over; s = g.play(m)) { assert.ok(s.batter === at || s.batter === at + 1); at = s.batter; g.addDart(m, g.botDart(m, s).dart); assert.ok(++darts < 40000); }
-    assert.equal(g.sum(s.taken), g.sum(s.lost)); assert.ok(s.lost.slice(0, -1).every(l => l === 11)); assert.equal(s.winner === n - 1, s.lost[n - 1] < 11 || s.runs[n - 1] > s.best);
+    assert.equal(g.sum(s.taken), g.sum(s.lost)); assert.equal(g.sum(s.gave), g.sum(s.extras)); assert.ok(s.lost.slice(0, -1).every(l => l === 11)); assert.equal(s.winner === n - 1, s.lost[n - 1] < 11 || s.runs[n - 1] > s.best);
     for (const [p, v] of s.runs.entries()) if (s.winner !== null && p !== s.winner) assert.ok(v < s.runs[s.winner]);
   }
 });
