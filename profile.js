@@ -47,8 +47,8 @@ VIEWS.profile = v => {
   ${list.length ? `<section><h2>Matches</h2><ul class="plain">${list.slice(0, v.all ? undefined : 10).map(m => matchRow(m, p.id)).join('')}</ul>${list.length > 10 && !v.all ? `<button class="text" data-do="allmatches">Show all ${list.length}</button>` : ''}</section>` : ''}`;
 };
 function matchRow(m, id) {
-  const s = play(m), p = m.who.findIndex(w => w.id === id), others = m.who.filter((_, i) => i !== p).map(w => w.name).join(', '), t = tally(m, id);
-  const how = m.who.length === 1 ? 'On your own' : m.stopped ? `v ${esc(others)}, stopped early` : `${s.winner === p ? 'Beat' : s.winner === null ? 'Drew with' : 'Lost to'} ${esc(others)}`;
+  const s = play(m), p = m.who.findIndex(w => w.id === id), others = listNames(m.who.filter((_, i) => i !== p)), t = tally(m, id);
+  const how = m.who.length === 1 ? 'On your own' : m.stopped ? `v ${esc(others)}, stopped early` : s.winner === p ? `Beat ${esc(others)}` : s.winner === null ? `Drew with ${esc(others)}` : `Lost to ${esc(m.who[s.winner].name)}`;
   return `<li><button class="row" data-do="showmatch ${m.id}"><span><b>${how}</b><small>${when(m.at)}. ${describe(m)}</small></span>${t.darts ? `<strong>${fix1(average(t))}</strong>` : ''}${icon('on')}</button></li>`;
 }
 function bandBars(t) {

@@ -7,8 +7,9 @@ Score against friends, or against a computer that plays to your own average. Lea
 **Play**
 
 - 501, 301, 701 or any other start, with legs, sets, double in, master out and head starts
-- Cricket (normal, cut-throat or no points), Round the clock, Shanghai, Halve it, Killer and High score
+- Cricket (normal, cut-throat or no points), Round the clock, Shanghai, Halve it and High score
 - One to eight players, any mix of people and computer players
+- Killer, for up to twenty. Type in whoever's there and they don't become players with stats. It keeps the names, so playing again is one tap
 - Someone on another phone, in the same room or miles away. You both keep the stats
 - Type the whole visit or enter each dart, and swap between the two whenever you like
 - Undo as far back as you want, and pick up where you left off if the phone closes the app
@@ -44,7 +45,7 @@ Do it in that order. On an iPhone, Safari and the Home Screen app keep separate 
 1. You both pick **Someone on another phone** at the top of the Play screen.
 2. One of you picks the game and taps **Get a code**. The other taps **Enter a code** and types it in. The match starts on both.
 
-Every game works. Normally you each put in your own scores. If you're at the same board, one phone can keep score for both: pick **This phone** under the code, or turn on **Score for both of you here** in the match menu. The other phone follows along, and catches up on anything it missed, even whole matches.
+Every game works except Killer, which one phone keeps score for. Normally you each put in your own scores. If you're at the same board, one phone can keep score for both: pick **This phone** under the code, or turn on **Score for both of you here** in the match menu. The other phone follows along, and catches up on anything it missed, even whole matches.
 
 You both get the match in your own stats. If the phones have a player with the same name, they're taken to be the same person. A score entered with no signal is kept and goes when it's back. If you both change something at once, the first one in stands.
 
@@ -96,7 +97,7 @@ The same model marks the outs trainer, sets par on the drills and gives the "usu
 | `caller.js` | What the caller says, and getting phones to say it |
 | `online.js` | Keeping two phones in step |
 | `database.rules.json` | What the database lets a phone do. It has to be published in Firebase by hand |
-| `ui.js`, `play.js`, `lobby.js`, `trainer.js`, `practice.js`, `profile.js`, `app.js` | The screens |
+| `ui.js`, `play.js`, `killer.js`, `lobby.js`, `trainer.js`, `practice.js`, `profile.js`, `app.js` | The screens |
 | `sw.js` | Offline support and updates |
 | `files.json` | The files kept for offline use |
 | `test/` | Checks on the rules, the sums, every checkout route, the computer's average, and evenings of darts between two pretend phones |

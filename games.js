@@ -17,7 +17,7 @@ const GAMES = {
   clock: { name: 'Round the clock', about: 'Hit 1 to 20 in order, then the bull. First one there wins.' },
   shanghai: { name: 'Shanghai', about: 'Everyone throws at 1, then 2, then 3 and so on, scoring only that number. A single, double and treble of it in one visit is a Shanghai and wins on the spot.' },
   halve: { name: 'Halve it', about: 'Start on 40. Each round has its own target. Hit it and add what you score. Miss with all three and your score is cut in half, rounded up.' },
-  killer: { name: 'Killer', about: 'Everyone gets a number. Hit your own double to become a killer, then hit other people’s doubles to take their lives. Hit your own again and you lose one. Last one standing wins.' },
+  killer: { name: 'Killer', about: '' },
   high: { name: 'High score', about: 'No doubles, no bust. Score as many as you can and the highest total wins.' },
 };
 
@@ -194,19 +194,39 @@ function playHalve(match) {
   });
 }
 
+// Everybody throws for a number first, so until they've all got one that's as far as it goes. A killer's double takes a life
+// and their treble takes two. Matches saved before that was the rule don't have opt.trebles. In those only doubles counted, and
+// a killer who hit their own lost a life.
 function playKiller(match) {
-  const { lives = 3, numbers } = match.opt;
-  const s = { numbers, lives: match.who.map(() => lives), killer: match.who.map(() => false), most: lives };
-  const next = p => { do p = (p + 1) % match.who.length; while (!s.lives[p]); return p; };
+  const { lives = 7, numbers, trebles } = match.opt, n = match.who.length, each = v => match.who.map(() => v);
+  const s = { numbers, most: lives, lives: each(lives), killer: each(false), taken: each(0), gone: [] };   // "gone" is who's out, in order
+  if (numbers.length < n) return { ...s, choosing: true, turn: numbers.length, over: false, winner: null, inHand: 3, visit: [], thrown: each(0), visits: [] };
+  const next = p => { do p = (p + 1) % n; while (!s.lives[p]); return p; };
   return playDarts(match, s, (p, dart) => {
-    if (!isDouble(dart)) return;
-    const q = numbers.indexOf(bed(dart));
-    if (q < 0) return;
-    if (!s.killer[p]) { if (q === p) s.killer[p] = true; return; }
-    if (s.lives[q]) s.lives[q]--;
-    const alive = s.lives.flatMap((l, i) => l ? [i] : []);
-    if (alive.length <= 1) { s.over = true; s.winner = alive[0] ?? null; }
+    const q = numbers.indexOf(bed(dart)), takes = isDouble(dart) ? 1 : trebles && dart[0] === 'T' ? 2 : 0;
+    if (q < 0 || !takes) return;
+    if (q === p && (trebles || !s.killer[p])) { if (isDouble(dart)) s.killer[p] = true; return; }
+    if (!s.killer[p] || !s.lives[q]) return;
+    const took = Math.min(takes, s.lives[q]);
+    s.lives[q] -= took; if (q !== p) s.taken[p] += took;
+    if (s.lives[q]) return;
+    s.gone.push(q);
+    if (s.gone.length >= n - 1) { s.over = true; s.winner = s.lives.findIndex(Boolean); }
   }, next);
+}
+// Who throws after this one, once everybody who's out is left out of it
+function killerNext(s) {
+  let p = s.turn;
+  do p = (p + 1) % s.lives.length; while (!s.lives[p]);
+  return p;
+}
+// The computer players get whatever's left, as soon as it's their go to choose
+function dealNumbers(match, all, random = Math.random) {
+  const { numbers } = match.opt;
+  while (numbers.length < match.who.length && (all || 'bot' in match.who[numbers.length])) {
+    const free = ORDER.filter(n => !numbers.includes(n));
+    numbers.push(free[Math.floor(random() * free.length)]);
+  }
 }
 
 function playHigh(match) {
@@ -231,6 +251,7 @@ function addDart(match, dart) {
 // Takes back the last thing a person entered, along with anything the computer has thrown since.
 // If only the computer has thrown there's nothing to take back, or you could keep making it try again.
 function undo(match) {
+  if (match.game === 'killer') return undoKiller(match);
   const before = match.log.map(visit => Array.isArray(visit) ? [...visit] : visit);
   while (match.log.length) {
     const last = match.log.at(-1), isBot = 'bot' in match.who[whoThrew(match)];
@@ -238,6 +259,22 @@ function undo(match) {
     if (!isBot) return true;
   }
   match.log = before;
+  return false;
+}
+// In Killer the misses all go in together, when it's passed on to the next player, so they come out together too.
+// Before the first throw, it takes back the last number somebody chose.
+function undoKiller(match) {
+  const { log, opt } = match, before = log.map(visit => [...visit]);
+  while (log.length) {
+    const last = log.at(-1), isBot = 'bot' in match.who[whoThrew(match)];
+    if (isBot) { log.pop(); continue; }
+    if (last.at(-1) !== 'M') last.pop(); else while (last.at(-1) === 'M') last.pop();
+    if (!last.length) log.pop();
+    return true;
+  }
+  const mine = opt.numbers.findLastIndex((_, p) => !('bot' in match.who[p]));
+  if (mine >= 0) { opt.numbers.length = mine; return true; }
+  log.push(...before);
   return false;
 }
 // Whose visit the last one in the list was
@@ -268,7 +305,8 @@ function botAim(match, s, random = Math.random) {
     case 'killer': {
       if (!s.killer[p]) return 'D' + s.numbers[p];
       const others = s.lives.map((l, q) => [q, l]).filter(([q, l]) => q !== p && l).sort((a, b) => s.killer[b[0]] - s.killer[a[0]] || a[1] - b[1]);
-      return 'D' + s.numbers[others[0][0]];
+      const [q, left] = others[0];
+      return (match.opt.trebles && left > 1 ? 'T' : 'D') + s.numbers[q];   // two lives beat one, even though it's a smaller target
     }
     case 'cricket': {
       const { list, marks, points } = s, rivals = match.who.map((_, q) => q).filter(q => q !== p);
@@ -285,4 +323,4 @@ function botDart(match, s, random = Math.random) {
   return throwDart(botAim(match, s, random), sigmaFor(match.who[s.turn].bot), random);
 }
 
-if (typeof module === 'object') module.exports = { GAMES, HALVE, CRICKET, atDouble, play, addTotal, addDart, undo, botAim, botDart, possibleTries, possibleDarts, possibleScore, clockDart, halveHit, isTotal, sum, leader };
+if (typeof module === 'object') module.exports = { GAMES, HALVE, CRICKET, atDouble, play, addTotal, addDart, undo, botAim, botDart, possibleTries, possibleDarts, possibleScore, killerNext, dealNumbers, clockDart, halveHit, isTotal, sum, leader };

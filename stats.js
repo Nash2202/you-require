@@ -127,7 +127,9 @@ function headToHead(matches, id) {
   const rows = {};
   for (const m of played(matches, id)) {
     if (m.who.length !== 2 || m.stopped) continue;
-    const other = m.who.find(w => w.id !== id), key = other.id ?? 'bot', { winner } = play(m);
+    const other = m.who.find(w => w.id !== id);
+    if (other.guest) continue;   // they were only there for the night
+    const key = other.id ?? 'bot', { winner } = play(m);
     const row = rows[key] ??= { id: other.id, name: other.id ? other.name : 'The computer', won: 0, lost: 0 };
     if (winner !== null) row[m.who[winner].id === id ? 'won' : 'lost']++;
   }
