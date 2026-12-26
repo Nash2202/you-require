@@ -3,15 +3,15 @@
 
 /* ---------- setting up ---------- */
 
-const TILES = [['x01 501', '501'], ['x01 301', '301'], ['cricket', 'Cricket'], ['clock', 'Round the clock'], ['shanghai', 'Shanghai'], ['halve', 'Halve it'], ['killer', 'Killer'], ['high', 'High score'], ['x01 701', '701']];
+const TILES = [['x01 501', '501'], ['x01 301', '301'], ['cricket', 'Cricket'], ['clock', 'Round the clock'], ['shanghai', 'Shanghai'], ['halve', 'Halve it'], ['killer', 'Killer<small>For a crowd</small>'], ['high', 'High score'], ['x01 701', '701']];
 const GUESSES = [[20, 'New to it'], [35, 'Now and then'], [45, 'Pub player'], [60, 'League'], [80, 'County']];
 const LEVELS = { easier: ['A bit easier', .88, 'a bit under yours'], same: ['Same as me', 1, 'same as you'], harder: ['A bit harder', 1.12, 'a bit over yours'], set: ['Pick an average', 1, 'set by you'] };
 
 function setup() {
   const kept = db.set.setup ?? {}, line = (Array.isArray(kept.line) ? kept.line : []).filter(slot => slot && (slot.bot ? LEVELS[slot.bot] : slot.away ? online.ready : playerOf(slot.id))).slice(0, 8);
   const s = {
-    game: GAMES[kept.game] ? kept.game : 'x01', line,
-    opt: { x01: { start: 501, legs: 3, sets: 1, in: 'straight', out: 'double' }, cricket: { style: 'standard', numbers: 'short' }, clock: { part: 'any' }, shanghai: { rounds: 7 }, halve: {}, killer: { lives: 3 }, high: { rounds: 7 }, ...kept.opt },
+    game: GAMES[kept.game] && kept.game !== 'killer' ? kept.game : 'x01', line,   // Killer is set up on its own screen, in killer.js
+    opt: { x01: { start: 501, legs: 3, sets: 1, in: 'straight', out: 'double' }, cricket: { style: 'standard', numbers: 'short' }, clock: { part: 'any' }, shanghai: { rounds: 7 }, halve: {}, high: { rounds: 7 }, ...kept.opt },
   };
   if (!line.length && me()) line.push({ id: me().id }, { bot: 'same', avg: 45 });
   if (me() && line.some(slot => slot.away) && !(line.length === 2 && line.some(slot => playerOf(slot.id)))) line.splice(0, 8, { id: me().id }, { away: true });   // on two phones it's one person each
@@ -37,7 +37,7 @@ function describe(match) {
   if (game === 'x01') return `${opt.starts ? opt.starts.join(' v ') : opt.start}, ${match.who.length === 1 && opt.legs === 1 ? 'one leg' : opt.sets > 1 ? `first to ${plural(opt.sets, 'set')}` : `first to ${plural(opt.legs, 'leg')}`}`;
   if (game === 'cricket') return { standard: 'Cricket', cutthroat: 'Cut-throat cricket', quick: 'Cricket, no points' }[opt.style];
   if (game === 'clock') return { any: 'Round the clock', double: 'Round the clock, doubles', treble: 'Round the clock, trebles' }[opt.part];
-  return GAMES[game].name;
+  return game === 'killer' ? `Killer, ${plural(match.who.length, 'player')}` : GAMES[game].name;
 }
 
 VIEWS.play = () => {
@@ -60,7 +60,7 @@ VIEWS.play = () => {
   </section>
   <section>
     <h2>Game</h2>
-    <div class="tiles">${TILES.map(([act, name]) => { const [game, start] = act.split(' '), on = s.game === game && (!start || +start === s.opt.x01.start); return `<button data-do="game ${act}" aria-pressed="${on}"${/^\d/.test(name) ? ' class="num"' : ''}>${name}</button>`; }).join('')}</div>
+    <div class="tiles">${TILES.map(([act, name]) => { const [game, start] = act.split(' '), on = s.game === game && (!start || +start === s.opt.x01.start); return `<button data-do="game ${act}"${game === 'killer' ? '' : ` aria-pressed="${on}"`}${/^\d/.test(name) ? ' class="num"' : ''}>${name}</button>`; }).join('')}</div>
     ${GAMES[s.game].about ? `<p class="soft">${GAMES[s.game].about}</p>` : ''}
     ${options(s)}
   </section>
@@ -92,7 +92,6 @@ function options(s) {
   if (s.game === 'cricket') return row('Points', pick('opt style', [['standard', 'Normal'], ['cutthroat', 'Cut-throat'], ['quick', 'None']], o.style, 'Points')) + (o.style === 'cutthroat' ? '<p class="soft">In cut-throat your points go to the other players, and fewest wins.</p>' : '') + row('Numbers', pick('opt numbers', [['short', '15 to 20'], ['long', '10 to 20']], o.numbers, 'Numbers'));
   if (s.game === 'clock') return row('Aim for', pick('opt part', [['any', 'Singles'], ['double', 'Doubles'], ['treble', 'Trebles']], o.part, 'Aim for'));
   if (s.game === 'shanghai') return row('Play', pick('opt rounds', [[7, '1 to 7'], [20, '1 to 20']], o.rounds, 'Rounds'));
-  if (s.game === 'killer') return row('Lives', stepper('opt lives', o.lives, 1, 9, 'Lives'));
   if (s.game === 'high') return row('Visits each', stepper('opt rounds', o.rounds, 3, 20, 'Visits each'));
   return '';
 }
@@ -100,7 +99,6 @@ function options(s) {
 function newMatch() {
   const s = setup(), n = s.line.length, o = s.opt[s.game], opt = { ...o };
   if (s.game === 'x01') { delete opt.heads; if (n === 1) opt.sets = 1; if (o.heads && n > 1 && s.line.some((_, i) => (o.heads[i] ?? o.start) !== o.start)) opt.starts = s.line.map((_, i) => o.heads[i] ?? o.start); }
-  if (s.game === 'killer') { const all = [...ORDER]; opt.numbers = s.line.map(() => all.splice(Math.floor(Math.random() * all.length), 1)[0]); }
   const names = {};
   const who = s.line.map(slot => {
     const p = playerOf(slot.id);
@@ -118,7 +116,7 @@ let typed = '', times = 'S', asking = null;   // what's been keyed in so far
 let bot = null;                               // the computer's visit while it's being shown: { p, marks, darts }
 let turnId = 0;                               // goes up whenever a running computer visit should stop
 let calm = 0;                                 // score keys are ignored until this time, so a double tap can't score for the next player too
-const SCORE_KEYS = ['digit', 'enter', 'bust', 'outshot', 'dart'];
+const SCORE_KEYS = ['digit', 'enter', 'bust', 'outshot', 'dart', 'mynumber', 'deal', 'nextup'];
 const settle = () => { calm = performance.now() + 350; };
 
 const isBot = (match, p) => 'bot' in match.who[p];
@@ -129,8 +127,10 @@ function scoreLine(match) {
     const by = match.opt.sets > 1 ? s.setsWon : s.legsWon;
     return match.who.map((w, p) => `${w.name} ${by[p]}`).join(', ');
   }
-  return match.who.map(w => w.name).join(' v ');
+  return match.who.length > 4 ? listNames(match.who) : match.who.map(w => w.name).join(' v ');
 }
+// "Sam, Tom and 5 others", once there are too many to read
+const listNames = who => who.length > 4 ? `${who.slice(0, 2).map(w => w.name).join(', ')} and ${who.length - 2} others` : who.map(w => w.name).join(', ');
 
 VIEWS.match = () => {
   const match = db.live.match, s = play(match), n = match.who.length;
@@ -140,7 +140,12 @@ VIEWS.match = () => {
     <div class="dock">${bot ? botPad(match, s) : asking ? askPad() : online.mayScore(match, s.turn) ? padFor(match, s) : awayPad(match, s)}</div>
   </div>`;
 };
-VIEWS.match.after = () => { const list = $('.marker'); if (list) list.scrollTop = list.scrollHeight; stayAwake(true); };
+VIEWS.match.after = () => {
+  const list = $('.marker'), foes = $('.foes');
+  if (list) list.scrollTop = list.scrollHeight;
+  if (foes) keepPlace(foes, bot ? bot.p : play(db.live.match).turn);
+  stayAwake(true);
+};
 VIEWS.match.leave = () => { turnId++; bot = null; if (db.live.match) hush(); stayAwake(false); delete db.live.view; save('live'); };   // the call for a match that's just been won gets to finish
 
 function scoreX01(match, s, n) {
@@ -207,9 +212,6 @@ function scoreRounds(match, s) {
   return `<div class="now"><strong>${now}</strong><span>${match.game === 'high' ? `of ${total}` : `Round ${Math.min(total, s.round + 1)} of ${total}`}</span></div>
     <div class="grid lanes">${match.who.map((w, p) => `<div class="lane ${sideColour(p)}${p === s.turn && !s.over ? ' on' : ''}"><b>${esc(w.name)}</b><strong>${s.points[p]}</strong>${s.table ? `<small>${s.table[p].map((v, i) => `<span>${match.game === 'halve' ? targetName(HALVE[i]).replace('Any ', '') : i + 1}: ${v}</span>`).join(' ')}</small>` : `<small>Best visit ${s.best[p]}</small>`}</div>`).join('')}</div>${match.game === 'high' || s.over ? '' : aimBoard(halveAim(match.game === 'halve' ? HALVE[s.round] : s.round + 1))}${match.game === 'high' && db.set.pad === 'total' && !isBot(match, s.turn) ? '' : thisVisit(s)}`;
 }
-function scoreKiller(match, s) {
-  return `<div class="grid lanes">${match.who.map((w, p) => `<div class="lane ${sideColour(p)}${p === s.turn && !s.over ? ' on' : ''}${s.lives[p] ? '' : ' gone'}"><b>${esc(w.name)}</b><strong>D${s.numbers[p]}</strong><small>${!s.lives[p] ? 'Out' : `${s.killer[p] ? 'Killer. ' : ''}${plural(s.lives[p], 'life', 'lives')}`}</small><span class="lives" aria-hidden="true">${Array.from({ length: s.most }, (_, i) => `<i${i < s.lives[p] ? '' : ' class="lost"'}></i>`).join('')}</span></div>`).join('')}</div>${s.over ? '' : aimBoard(s.killer[s.turn] ? s.numbers.filter((_, q) => q !== s.turn && s.lives[q]).map(x => 'D' + x) : ['D' + s.numbers[s.turn]])}${thisVisit(s)}`;
-}
 const thisVisit = s => `<div class="route">${chips(bot ? bot.darts : s.visit, 3)}</div>`;
 const aimBoard = lit => bot ? '' : `<div class="mid">${boardSvg({ lit, label: lit.map(spoken).join(', ') })}</div>`;
 function halveAim(t) {
@@ -234,7 +236,7 @@ function padFor(match, s) {
     if (t === 'T') return dartPad(s, { only: 'T' });
     return bigKeys(t === 'B' ? [['M', 'Miss'], ['S25', '25'], ['D25', 'Bull']] : [['M', 'Miss'], ['S' + t, String(t)], ['D' + t, 'D' + t], ['T' + t, 'T' + t]]);
   }
-  if (match.game === 'killer') return bigKeys([['M', 'Miss'], ...match.who.flatMap((w, q) => s.lives[q] ? [['D' + s.numbers[q], `D${s.numbers[q]}<small>${esc(w.name)}</small>`]] : [])]);
+  if (match.game === 'killer') return killerPad(match, s);
   return dartPad(s, { list: s.list.filter(x => x !== 25), wide: true });
 }
 const bigKeys = list => `<div class="keys big n${list.length}">${list.map(([d, text], i) => key(`dart ${d}`, text, i ? 'hot' : '')).join('')}</div><div class="keys foot">${key('undo', `${icon('undo')} Undo`)}</div>`;
@@ -301,10 +303,10 @@ function askTries(left, got, used, out, bust) {
   if (may.length < 2 || !db.set.ask) { send(may.length ? Math.max(...may) : 0); return; }
   asking = { title: 'How many darts at a double?', act: 'tries', list: may.map(v => [v, v || 'None']), send }; setTyped(''); refresh();
 }
-// Adds a visit or a dart to the match, then sees what happens next
+// Adds a visit, a dart or a few darts to the match, then sees what happens next
 function commit(entry) {
   const match = db.live.match, before = play(match);
-  if (typeof entry === 'string') addDart(match, entry); else addTotal(match, entry);
+  for (const one of [entry].flat()) if (typeof one === 'string') addDart(match, one); else addTotal(match, one);
   typed = ''; times = 'S'; asking = null;
   save('live');
   online.tell(match);
@@ -312,6 +314,7 @@ function commit(entry) {
 }
 function afterThrow(before) {
   const match = db.live.match, s = play(match), ended = s.over || !s.visit.length;
+  if (match.game === 'killer') { whoIsOut(match, before, s); settle(); }
   if (ended) { announce(match, before, s); settle(); }
   if (s.over) return finished();
   refresh();
@@ -343,6 +346,7 @@ async function botTurn() {
     bot.marks.push(at); bot.darts.push(dart);
     save('live');
     const now = play(match);
+    whoIsOut(match, s, now);
     if (now.over || !now.visit.length) {
       bot.done = true;
       if (match.game === 'x01') bot.got = now.legs.at(now.legs.length > s.legs.length ? -2 : -1).visits.at(-1).got;
@@ -388,9 +392,10 @@ VIEWS.result = ({ match, fresh, away }) => {
   const title = match.stopped ? 'Stopped early' : n === 1 ? 'Done' : won ? `${esc(won.name)} wins` : 'A draw';
   const gone = match.stopped || !online.mine(), next = online.mine()?.next;
   const line = n > 1 && by ? match.who.map((w, p) => `<span class="${sideColour(p)}"><i class="tag"></i>${esc(w.name)} <strong>${by[p]}</strong></span>`).join('') : '';
-  return `<header class="bar">${fresh ? '<span></span>' : backButton()}<span>${describe(match)}</span>${fresh ? '<span></span>' : `<button class="bare" data-do="binmatch ${match.id}" aria-label="Delete this match">${icon('bin')}</button>`}</header>
+  return `<header class="bar">${!fresh ? backButton() : match.game === 'killer' && !away ? undoButton() : '<span></span>'}<span>${describe(match)}</span>${fresh ? '<span></span>' : `<button class="bare" data-do="binmatch ${match.id}" aria-label="Delete this match">${icon('bin')}</button>`}</header>
     <section class="end"><h1>${title}</h1><div class="final">${line}</div>${fresh && mine ? newBests(match, mine.id) + graphButton(match) : `<p class="soft">${when(match.at)}</p>`}${fresh && away && (gone || next) ? `<p class="soft" role="status">${esc(away)}${match.stopped ? ' ended it' : gone ? ' has left' : ' is ready to play again'}</p>` : ''}</section>
-    ${match.game === 'x01' ? resultTable(match) : match.game === 'cricket' ? cricketTable(match, s) : ''}
+    ${match.game === 'x01' ? resultTable(match) : match.game === 'cricket' ? cricketTable(match, s) : match.game === 'killer' ? killerTable(match, s) : ''}
+    ${match.game === 'killer' && fresh ? '<section><button class="text" data-do="crowd">Change who’s playing</button></section>' : ''}
     ${match.game === 'x01' && s.legs.filter(l => l.won !== null).length > 1 ? legList(match, s) : ''}
     ${fresh ? `<div class="dock pair">${db.live.session ? '<button class="btn main" data-do="session">Back to your session</button>' : `<button class="btn" data-do="tab play">Done</button>${away && gone ? '' : '<button class="btn main" data-do="rematch">Play again</button>'}`}</div>` : ''}`;
 };
@@ -446,7 +451,13 @@ function choose(i) {
     <div class="opt tall"><label for="botavg">Or pick an average: <output id="botavgout">${slot?.avg ?? 45}</output></label><input id="botavg" type="range" min="15" max="110" value="${slot?.avg ?? 45}"><button class="btn" data-do="seatbot ${i} set">Use this average</button></div>` : ''}`);
   if (!people.length && !bots) $('#seatname').focus();
 }
-const STEPS = { start: 100, legs: 1, sets: 1, lives: 1, rounds: 1 };
+const STEPS = { start: 100, legs: 1, sets: 1, rounds: 1 };
+// Checks there isn't a match on the go. If there is it asks, and carries on once that one's ended.
+function nothingOn(then) {
+  if (!db.live.match) return true;
+  askFirst('Start a new match?', `You’ve got one on the go. Starting another ends it.${db.live.match.game === 'x01' ? ' The darts you’ve thrown still count towards your average.' : ''}`, 'Start a new one', () => { stopLive(); then(); });
+  return false;
+}
 
 const PLAY_DO = {
   makefirst() {
@@ -454,11 +465,11 @@ const PLAY_DO = {
     if (!name) { $('#newname').focus(); toast('Type a name first'); return; }
     addPlayer(name, +$('[name=guess]:checked').value); render();
   },
-  game(game, start) { change(s => { s.game = game; if (start) { s.opt.x01.start = +start; delete s.opt.x01.heads; } }); },
+  game(game, start) { if (game === 'killer') { goTo('killer'); return; } change(s => { s.game = game; if (start) { s.opt.x01.start = +start; delete s.opt.x01.heads; } }); },
   opt(name, v) {
     change(s => {
       const o = s.opt[s.game];
-      if (['legs', 'sets', 'lives'].includes(name) || name === 'rounds' && s.game === 'high') o[name] += +v;
+      if (['legs', 'sets'].includes(name) || name === 'rounds' && s.game === 'high') o[name] += +v;
       else if (name === 'start') { o.start = Math.min(1001, Math.max(101, o.start + v * STEPS.start)); delete o.heads; }
       else o[name] = /^\d+$/.test(v) ? +v : v;
       view.more = true;
@@ -484,15 +495,18 @@ const PLAY_DO = {
   seatnew(i) { const name = words($('#seatname').value, 20); if (!name) { $('#seatname').focus(); return; } const p = addPlayer(name, 40); closeSheet(); change(s => sit(s, i, { id: p.id })); },
 
   gameon() {
-    if (db.live.match) { askFirst('Start a new match?', 'You’ve got one on the go. Starting another ends it. The darts you’ve thrown still count towards your average.', 'Start a new one', () => { stopLive(); PLAY_DO.gameon(); }); return; }
+    if (!nothingOn(PLAY_DO.gameon)) return;
     const s = setup();
-    if (s.game === 'killer' && s.line.length < 2) { toast('Killer needs at least two players'); return; }
     if (s.line.some(slot => slot.away)) { wakeCaller(true); online.host(newMatch(), s.line.map(slot => slot.away ? 1 : 0)); return; }
     begin(newMatch());
   },
   resume() { begin(db.live.match); },
   binlive() { askFirst('End this match?', endText(), 'End it', () => { stopLive(); render(); }); },
-  rematch() { if (view.away) { if (!online.again(view.match)) render(); return; } const s = setup(); if (s.line.length > 1) { s.line.push(s.line.shift()); delete s.opt.x01.heads; } save('core'); const match = newMatch(); db.live.match = match; save('live'); swap('match'); go(); },
+  rematch() {
+    if (view.away) { if (!online.again(view.match)) render(); return; }
+    if (view.match.game === 'killer') { killerAgain(); return; }
+    const s = setup(); if (s.line.length > 1) { s.line.push(s.line.shift()); delete s.opt.x01.heads; } save('core'); const match = newMatch(); db.live.match = match; save('live'); swap('match'); go();
+  },
 
   digit(d) { if (typed.length < 3) setTyped(typed === '0' ? d : typed + d); },
   rub() { setTyped(typed.slice(0, -1)); },
@@ -506,6 +520,7 @@ const PLAY_DO = {
   dart(d) { if (view.name === 'match') { if (!bot && online.mayScore(db.live.match, play(db.live.match).turn)) commit(d); } else trainerDart(d); },
   undo() {
     if (view.name === 'drill') { undoDrill(); return; }
+    if (view.name === 'result') { unfinish(view.match); return; }
     if (view.name !== 'match') { trainerUndo(); return; }
     if (typed && $('#typed')) { setTyped(''); return; }   // half a score goes first, so this can't take back the last one by surprise
     turnId++; bot = null; asking = null; typed = ''; hush();
@@ -530,10 +545,18 @@ const PLAY_DO = {
   binmatch(id) { askFirst('Delete this match?', 'It comes out of everyone’s stats. This can’t be undone.', 'Delete', () => { db.matches = db.matches.filter(m => m.id !== id); save('matches'); back(); toast('Match deleted'); }); },
 };
 
-const endText = () => `${online.forMatch(db.live.match) ? `It ends on ${esc(online.them())}’s phone too. ` : ''}It won’t count as a win or a loss. The darts you’ve thrown still count towards your average.`;
+const endText = () => `${online.forMatch(db.live.match) ? `It ends on ${esc(online.them())}’s phone too. ` : ''}It won’t count as a win or a loss.${db.live.match.game === 'x01' ? ' The darts you’ve thrown still count towards your average.' : ''}`;
 
-function begin(match, instead) { closeSheet(); if (online.mine() && !online.forMatch(match)) online.leave(); db.live.match = match; typed = ''; times = 'S'; asking = null; bot = null; db.live.view = 'match'; db.live.seen = Date.now(); save('live'); if (instead) swap('match'); else goTo('match'); go(); }
-function go() { const match = db.live.match, s = play(match); db.live.view = 'match'; if (!match.log.length) call([{ words: match.who.length > 1 ? `${match.who[s.turn].name} to throw first. Game on` : 'Game on' }]); if (isBot(match, s.turn)) botTurn(); }
+function begin(match, instead) { closeSheet(); foesAt = 0; foesTurn = null; if (online.mine() && !online.forMatch(match)) online.leave(); db.live.match = match; typed = ''; times = 'S'; asking = null; bot = null; db.live.view = 'match'; db.live.seen = Date.now(); save('live'); if (instead) swap('match'); else goTo('match'); go(); }
+function go() {
+  const match = db.live.match;
+  db.live.view = 'match';
+  if (match.game === 'killer') { dealNumbers(match); save('live'); render(); settle(); }   // this runs again after each number's been chosen
+  const s = play(match);
+  if (s.choosing) call([{ words: `${match.who[s.turn].name}, throw for your number` }]);
+  else if (!match.log.length) call([{ words: match.who.length > 1 ? `${match.who[s.turn].name} to throw first. Game on` : 'Game on' }]);
+  if (!s.choosing && isBot(match, s.turn)) botTurn();
+}
 // Ends a match early. What's been thrown is kept if there's enough of it to mean anything.
 function stopLive() {
   const match = db.live.match;

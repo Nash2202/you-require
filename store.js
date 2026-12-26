@@ -7,7 +7,7 @@ if (typeof module === 'object') Object.assign(globalThis, require('./board.js'),
 const KEY = 'you-require', OLD_KEY = 'the-darts-hub';   // it started out as The Darts Hub, so anything saved under that name still loads
 const FRESH = () => ({
   players: [], matches: [], drills: [], outs: {},
-  set: { me: '', caller: false, hints: true, ask: true, pad: 'total', form: 10, setup: null, quiz: { range: '61-100', hand: 3 } },
+  set: { me: '', caller: false, hints: true, ask: true, pad: 'total', form: 10, setup: null, quiz: { range: '61-100', hand: 3 }, killer: { lives: 7, who: null } },   // nobody's been picked for Killer yet
   live: {},   // what's being played right now: { match, drill, session }
 });
 let db = FRESH();
@@ -41,12 +41,18 @@ const OPTS = {
   clock: o => ({ part: oneOf(o.part, ['any', 'double', 'treble']) }),
   shanghai: o => ({ rounds: within(o.rounds, 1, 20, 7) }),
   halve: () => ({}),
-  killer: (o, n) => ({ lives: within(o.lives, 1, 9, 3), numbers: Array.isArray(o.numbers) && o.numbers.length === n && new Set(o.numbers).size === n && o.numbers.every(v => v >= 1 && v <= 20 && v % 1 === 0) ? o.numbers : [...Array(n)].map((_, i) => i + 1) }),
+  killer: (o, n) => {   // everybody chooses in turn, so there might not be a number for all of them yet
+    const got = Array.isArray(o.numbers) ? o.numbers : [], fine = got.length <= n && new Set(got).size === got.length && got.every(v => ORDER.includes(v));
+    if (o.trebles === true) return { lives: within(o.lives, 1, 20, 7), trebles: true, numbers: fine ? [...got] : [] };
+    return { lives: within(o.lives, 1, 9, 3), numbers: fine && got.length === n ? got : [...Array(n)].map((_, i) => i + 1) };
+  },
   high: o => ({ rounds: within(o.rounds, 1, 30, 7) }),
 };
+const CROWD = 20;   // the most who can play Killer, because that's how many numbers there are
 function tidyMatch(m) {
-  if (!m || !isId(m.id) || !GAMES[m.game] || !Array.isArray(m.who) || !m.who.length || m.who.length > 8) return null;
-  const who = m.who.map(w => w && ('bot' in w ? { bot: within(w.bot, 10, 115, 40), name: words(w.name, 20) || 'Computer' } : isId(w.id) && { id: w.id, name: words(w.name, 20) || 'Player' }));
+  if (!m || !isId(m.id) || !GAMES[m.game] || !Array.isArray(m.who) || !m.who.length || m.who.length > (m.game === 'killer' ? CROWD : 8)) return null;
+  // Somebody who's only there for the night has a name and nothing else
+  const who = m.who.map(w => w && ('bot' in w ? { bot: within(w.bot, 10, 115, 40), name: words(w.name, 20) || 'Computer' } : w.guest ? { guest: true, name: words(w.name, 20) || 'Guest' } : isId(w.id) && { id: w.id, name: words(w.name, 20) || 'Player' }));
   if (!who.every(Boolean)) return null;
   const log = (Array.isArray(m.log) ? m.log.map(v => typeof v === 'string' ? v : packVisit(v)) : String(m.log ?? '').split(' ').filter(Boolean)).map(readVisit);
   if (!log.every(Boolean)) return null;
@@ -81,6 +87,7 @@ function tidy(raw) {
     me: out.players.some(p => p.id === s.me) ? s.me : out.players[0]?.id ?? '', caller: !!s.caller, hints: s.hints !== false, ask: s.ask !== false,
     pad: oneOf(s.pad, ['total', 'dart']), form: [5, 10, 20, 0].includes(s.form) ? s.form : 10, setup: s.setup && typeof s.setup === 'object' ? s.setup : null,
     quiz: { range: oneOf(s.quiz?.range, ['61-100', '41-60', '101-130', '131-170', 'all', 'shaky']), hand: s.quiz?.hand === 2 ? 2 : 3 },
+    killer: { lives: within(s.killer?.lives, 1, CROWD, 7), who: Array.isArray(s.killer?.who) ? s.killer.who.map(w => w?.bot ? { bot: true } : out.players.some(p => p.id === w?.id) ? { id: w.id } : { name: words(w?.name, 20) }).filter(w => w.bot || w.id || w.name).slice(0, CROWD) : null },
   });
   return out;
 }

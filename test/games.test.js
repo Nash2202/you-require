@@ -83,17 +83,52 @@ test('halve it', () => {
   const s = dart('halve', {}, [['S15', 'D15', 'S1'], ['M', 'M', 'M'], ['M', 'S1', 'S2'], ['S16', 'M', 'M'], ['D3', 'S20', 'M']]);
   assert.deepEqual(s.points, [Math.ceil((40 + 45) / 2) + 6, 36]);
 });
-test('killer', () => {
+const killer = (log, opt = {}, n = 3) => dart('killer', { lives: 7, trebles: true, numbers: [5, 9, 20, 1].slice(0, n), ...opt }, log, n);
+test('killer: a double makes you one, then doubles take one life, trebles two and singles none', () => {
+  let s = killer([['D9', 'T9', 'T5']]); assert.deepEqual(s.lives, [7, 7, 7], 'you can’t hurt anybody yet'); assert.ok(!s.killer[0], 'it has to be the double');
+  s = killer([['D5', 'D9', 'T20']]); assert.deepEqual(s.killer, [true, false, false]); assert.deepEqual(s.lives, [7, 6, 5]); assert.equal(s.taken[0], 3); assert.equal(s.turn, 1);
+  s = killer([['D5', 'S9', 'S20'], ['M', 'M', 'M'], ['M', 'M', 'M'], ['D5', 'T5', 'D1']]); assert.deepEqual(s.lives, [7, 7, 7], 'nor do singles, your own number, or one that isn’t anybody’s');
+});
+test('killer: when your lives have gone you’re out, and the last one left wins', () => {
+  let s = killer([['D5', 'T9', 'M']], { lives: 1 }); assert.deepEqual(s.lives, [1, 0, 1]); assert.equal(s.taken[0], 1, 'a treble can’t take more than there are'); assert.equal(s.turn, 2, 'whoever’s out is skipped'); assert.equal(g.killerNext(s), 0);
+  s = killer([['D5', 'T9', 'T9'], ['D20', 'D5', 'M'], ['T20', 'T1', 'M'], ['D1', 'D5']], { lives: 2 }, 4);   // the second one's out before they've thrown
+  assert.deepEqual(s.lives, [1, 0, 2, 1]); assert.deepEqual(s.gone, [1]); assert.equal(s.taken[0], 3); assert.equal(s.turn, 0); assert.ok(!s.over);
+  s = killer([['D5', 'T9', 'T20']], { lives: 2 }); assert.ok(s.over); assert.equal(s.winner, 0); assert.deepEqual(s.gone, [1, 2]);
+});
+test('killer: everybody gets a number of their own first', () => {
+  const m = { game: 'killer', opt: { lives: 7, trebles: true, numbers: [] }, who: [...people(2), { bot: 40, name: 'B' }, { id: 'z', name: 'Z' }], log: [] };
+  let s = g.play(m); assert.ok(s.choosing); assert.equal(s.turn, 0); g.dealNumbers(m); assert.equal(m.opt.numbers.length, 0, 'people pick their own');
+  m.opt.numbers.push(20, 5); g.dealNumbers(m); s = g.play(m); assert.equal(m.opt.numbers.length, 3, 'and the computer gets what’s left'); assert.equal(s.turn, 3);
+  g.undo(m); assert.deepEqual(m.opt.numbers, [20], 'undo goes back to the last person’s'); g.undo(m); assert.deepEqual(m.opt.numbers, []); assert.equal(g.undo(m), false);
+  for (let i = 0; i < 200; i++) { const all = { ...m, who: people(20), opt: { ...m.opt, numbers: [] } }; g.dealNumbers(all, true); assert.deepEqual([...all.opt.numbers].sort((a, b) => a - b), [...Array(20)].map((_, n) => n + 1)); }
+});
+test('killer: undo takes back one hit, or all the misses that were put in together', () => {
+  const m = { game: 'killer', opt: { lives: 7, trebles: true, numbers: [5, 9] }, who: people(2), log: [['D5', 'D9', 'M'], ['M', 'M', 'M'], ['T9']] };
+  g.undo(m); assert.deepEqual(m.log, [['D5', 'D9', 'M'], ['M', 'M', 'M']]); g.undo(m); assert.deepEqual(m.log, [['D5', 'D9', 'M']]);
+  g.undo(m); assert.deepEqual(m.log, [['D5', 'D9']]); g.undo(m); g.undo(m); assert.deepEqual(m.log, []); g.undo(m); assert.deepEqual(m.opt.numbers, [5], 'and then the numbers');
+  const bot = { ...m, opt: { ...m.opt, numbers: [5, 9] }, who: [people(1)[0], { bot: 40, name: 'B' }], log: [['D5', 'M', 'M'], ['D9', 'D5', 'M']] };
+  g.undo(bot); assert.deepEqual(bot.log, [['D5']], 'along with whatever the computer’s done since');
+});
+test('killer: twenty can play it, and one of them wins', () => {
+  for (let i = 0; i < 12; i++) {
+    const m = { game: 'killer', opt: { lives: 1 + i, trebles: true, numbers: [] }, who: [...Array(20)].map((_, p) => ({ bot: 30 + p * 3, name: 'B' + p })), log: [] };
+    g.dealNumbers(m); let s = g.play(m), darts = 0;
+    for (; !s.over; s = g.play(m)) { assert.ok(s.lives[s.turn], 'nobody throws once they’re out'); g.addDart(m, g.botDart(m, s).dart); assert.ok(++darts < 20000); }
+    assert.equal(s.gone.length, 19); assert.ok(s.lives[s.winner]); assert.ok(!s.gone.includes(s.winner)); assert.equal(s.lives.reduce((a, b) => a + b) + s.taken.reduce((a, b) => a + b), 20 * (1 + i), 'every life’s accounted for');
+  }
+});
+test('killer: a match saved under the old rules still comes out the way it did', () => {
   let s = dart('killer', { lives: 2, numbers: [7, 16] }, [['D16', 'D7', 'D16']]); assert.deepEqual(s.lives, [2, 1]); assert.deepEqual(s.killer, [true, false]);
   s = dart('killer', { lives: 2, numbers: [7, 16] }, [['D7', 'D16', 'D16']]); assert.ok(s.over); assert.equal(s.winner, 0);
   s = dart('killer', { lives: 1, numbers: [7, 16, 3] }, [['D7', 'D16', 'M']], 3); assert.equal(s.turn, 2, 'players who are out are skipped');
-  s = dart('killer', { lives: 2, numbers: [7, 16] }, [['D7', 'D7', 'M']]); assert.deepEqual(s.lives, [1, 2], 'hitting your own costs you');
+  s = dart('killer', { lives: 2, numbers: [7, 16] }, [['D7', 'D7', 'M']]); assert.deepEqual(s.lives, [1, 2], 'hitting your own used to cost you');
+  s = dart('killer', { lives: 2, numbers: [7, 16] }, [['D7', 'T16', 'M']]); assert.deepEqual(s.lives, [2, 2], 'and trebles didn’t count');
 });
 test('high score', () => {
   const s = dart('high', { rounds: 2 }, [T(60), T(45), ['T20', 'S20', 'S20'], T(180)]); assert.ok(s.over); assert.deepEqual(s.points, [160, 225]); assert.equal(s.winner, 1);
 });
 test('the computer can finish every game', () => {
-  const cases = [['x01', { start: 301, legs: 2, in: 'double', out: 'double' }], ['x01', { start: 170, out: 'master' }], ['x01', { start: 170, out: 'straight' }], ['cricket', { style: 'standard', numbers: 'short' }], ['cricket', { style: 'cutthroat', numbers: 'long' }], ['cricket', { style: 'quick', numbers: 'short' }], ['clock', { part: 'any' }], ['clock', { part: 'treble' }], ['shanghai', { rounds: 7 }], ['halve', {}], ['killer', { lives: 3, numbers: [7, 16, 3] }], ['high', { rounds: 7 }]];
+  const cases = [['x01', { start: 301, legs: 2, in: 'double', out: 'double' }], ['x01', { start: 170, out: 'master' }], ['x01', { start: 170, out: 'straight' }], ['cricket', { style: 'standard', numbers: 'short' }], ['cricket', { style: 'cutthroat', numbers: 'long' }], ['cricket', { style: 'quick', numbers: 'short' }], ['clock', { part: 'any' }], ['clock', { part: 'treble' }], ['shanghai', { rounds: 7 }], ['halve', {}], ['killer', { lives: 3, numbers: [7, 16, 3] }], ['killer', { lives: 7, trebles: true, numbers: [7, 16, 3] }], ['high', { rounds: 7 }]];
   for (const [game, opt] of cases) {
     const m = { game, opt, who: [40, 60, 90].map(bot => ({ bot, name: 'B' })), log: [] };
     let darts = 0;

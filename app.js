@@ -2,7 +2,7 @@
 // Starts everything up and passes button presses on.
 
 const DO = {
-  ...PLAY_DO, ...LOBBY_DO, ...TRAINER_DO, ...TRAIN_DO, ...PROFILE_DO,
+  ...PLAY_DO, ...KILLER_DO, ...LOBBY_DO, ...TRAINER_DO, ...TRAIN_DO, ...PROFILE_DO,
   tab, back, shut: closeSheet,
   sure() { const then = sure; sure = null; closeSheet(); then?.(); },
   update() { location.reload(); },
@@ -18,7 +18,7 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.matches?.('input')) {
     e.preventDefault();
-    ({ newname: () => DO.makefirst(), seatname: () => e.target.closest('.inline').querySelector('button').click(), pname: () => sheet().querySelector('.btn.main').click(), joincode: () => DO.joinin() })[e.target.id]?.();
+    ({ newname: () => DO.makefirst(), seatname: () => e.target.closest('.inline').querySelector('button').click(), guestname: () => DO.guest(), pname: () => sheet().querySelector('.btn.main').click(), joincode: () => DO.joinin() })[e.target.id]?.();
     return;
   }
   // Typing scores on a real keyboard

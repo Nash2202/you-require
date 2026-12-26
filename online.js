@@ -411,7 +411,7 @@ const online = (() => {
     const own = mine();
     if (!own || own.leaving) return false;
     if (own.next) { const next = own.next; start(next); return true; }
-    const opt = { ...match.opt, ...match.opt.starts && { starts: [...match.opt.starts].reverse() }, ...match.game === 'killer' && { numbers: [...match.opt.numbers].reverse() } };
+    const opt = { ...match.opt, ...match.opt.starts && { starts: [...match.opt.starts].reverse() } };
     own.past = [...own.past ?? [], record(match)].slice(-20);
     while (JSON.stringify(own.past).length > 40000) own.past.shift();   // the database only takes so much at once
     own.order = [...own.order].reverse(); own.id = newId('m'); delete own.over;

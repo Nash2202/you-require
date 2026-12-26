@@ -45,7 +45,8 @@ test('the other games are called too', () => {
   assert.deepEqual(x('shanghai', {}, ['T1', 'S1', 'D1']), ['Shanghai!', 'Game shot, Liam']);
   assert.deepEqual(x('halve', {}, ['S15', 'M', 'T15']), ['sixty']);
   assert.deepEqual(x('halve', {}, ['M', 'M', 'S2']), ['Halved, down to twenty']);
-  assert.deepEqual(x('killer', { numbers: [5, 9], lives: 2 }, ['D5', 'D9', 'M']), ['Liam is a killer', 'Dad, one life left']);
+  assert.deepEqual(x('killer', { numbers: [5, 9], lives: 2 }, ['D5', 'D9', 'M']), ['Liam is a killer', 'Dad, one life left', 'Dad, you require double nine']);
+  assert.deepEqual(x('killer', { numbers: [5, 9], lives: 7, trebles: true }, ['D5', 'T9', 'M'], ['D9', 'M', 'M']), ['Dad is a killer', 'Liam to throw']);
   assert.deepEqual(x('killer', { numbers: [5, 9], lives: 1 }, ['D5', 'D9']), ['Liam is a killer', 'Dad is out', 'Liam wins']);
 });
 

@@ -40,6 +40,8 @@ function callsFor(match) {
   if (match.game === 'killer') {
     if (s.killer[p] && !was.killer[p]) add(`${named(p)} is a killer`);
     s.lives.forEach((left, q) => { if (left < was.lives[q]) add(left ? `${named(q)}, ${inWords(left)} ${left > 1 ? 'lives' : 'life'} left` : `${named(q)} is out`); });
+    // With a crowd, half the job is remembering whose throw it is and what they're after
+    if (!s.over && !('bot' in match.who[s.turn])) add(s.killer[s.turn] ? `${named(s.turn)} to throw` : `${named(s.turn)}, you require double ${inWords(s.numbers[s.turn])}`);
   }
   if (s.over) {
     if (s.winner === null) add('It’s a draw', true);
